@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -49,6 +49,36 @@ const BADGE_STYLE: Record<CalendarEvent['color'], string> = {
   slate: 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300',
 };
 
+function shiftYearMonth(year: number, month: number, delta: number) {
+  let y = year;
+  let m = month + delta;
+  while (m < 1) {
+    m += 12;
+    y -= 1;
+  }
+  while (m > 12) {
+    m -= 12;
+    y += 1;
+  }
+  return { year: y, month: m };
+}
+
+function buildCalendarCells(year: number, month: number) {
+  const firstDay = new Date(year, month - 1, 1);
+  const startWeekday = firstDay.getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+
+  const cells: { dateISO: string | null; dayNum: number | null }[] = [];
+  for (let i = 0; i < startWeekday; i++) {
+    cells.push({ dateISO: null, dayNum: null });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    cells.push({ dateISO: iso, dayNum: d });
+  }
+  return cells;
+}
+
 export const CalendarTab: React.FC<CalendarTabProps> = ({
   onOpenItem,
   onGoCar,
@@ -60,6 +90,27 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
   const [viewMonth, setViewMonth] = useState(() => Number(today.slice(5, 7))); // 1~12
   const [selectedDate, setSelectedDate] = useState<string>(today);
   const [filterMode, setFilterMode] = useState<'all' | 'record' | 'upcoming'>('all');
+
+  // 3-panel continuous swipe state (matches LifeStamp / HaruTodo feel)
+  const [trackPercent, setTrackPercent] = useState(0);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [animateTrack, setAnimateTrack] = useState(false);
+  const animatingRef = useRef(false);
+  const touchRef = useRef<{
+    active: boolean;
+    locked: 'h' | 'v' | null;
+    startX: number;
+    startY: number;
+    startTime: number;
+    lastX: number;
+  }>({
+    active: false,
+    locked: null,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    lastX: 0,
+  });
 
   const allEvents = useMemo<CalendarEvent[]>(() => {
     const events: CalendarEvent[] = [];
@@ -258,45 +309,111 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
     return map;
   }, [allEvents]);
 
+  const panels = useMemo(
+    () => [
+      shiftYearMonth(viewYear, viewMonth, -1),
+      { year: viewYear, month: viewMonth },
+      shiftYearMonth(viewYear, viewMonth, 1),
+    ],
+    [viewYear, viewMonth]
+  );
+
   const monthPrefix = `${viewYear}-${String(viewMonth).padStart(2, '0')}`;
-
-  const calendarCells = useMemo(() => {
-    const firstDay = new Date(viewYear, viewMonth - 1, 1);
-    const startWeekday = firstDay.getDay(); // 0=Sun
-    const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
-
-    const cells: { dateISO: string | null; dayNum: number | null }[] = [];
-    for (let i = 0; i < startWeekday; i++) {
-      cells.push({ dateISO: null, dayNum: null });
-    }
-    for (let d = 1; d <= daysInMonth; d++) {
-      const iso = `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ dateISO: iso, dayNum: d });
-    }
-    return cells;
-  }, [viewYear, viewMonth]);
-
   const selectedDayEvents = eventsByDate.get(selectedDate) || [];
 
   const monthEventCount = useMemo(() => {
     return allEvents.filter((e) => e.date.startsWith(monthPrefix)).length;
   }, [allEvents, monthPrefix]);
 
-  const prevMonth = () => {
-    if (viewMonth === 1) {
-      setViewYear((y) => y - 1);
-      setViewMonth(12);
+  const moveMonth = (delta: number) => {
+    const next = shiftYearMonth(viewYear, viewMonth, delta);
+    setViewYear(next.year);
+    setViewMonth(next.month);
+
+    const nextPrefix = `${next.year}-${String(next.month).padStart(2, '0')}`;
+    if (today.startsWith(nextPrefix)) {
+      setSelectedDate(today);
     } else {
-      setViewMonth((m) => m - 1);
+      const datesInNextMonth: string[] = [];
+      eventsByDate.forEach((_, d) => {
+        if (d.startsWith(nextPrefix)) datesInNextMonth.push(d);
+      });
+      datesInNextMonth.sort();
+      setSelectedDate(datesInNextMonth[0] || `${nextPrefix}-01`);
     }
   };
 
-  const nextMonth = () => {
-    if (viewMonth === 12) {
-      setViewYear((y) => y + 1);
-      setViewMonth(1);
+  const triggerSlide = (delta: number) => {
+    if (animatingRef.current) return;
+    animatingRef.current = true;
+    setAnimateTrack(true);
+    setDragOffsetX(0);
+    setTrackPercent(delta > 0 ? -100 : 100);
+
+    window.setTimeout(() => {
+      setAnimateTrack(false);
+      moveMonth(delta);
+      setTrackPercent(0);
+      animatingRef.current = false;
+    }, 220);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (animatingRef.current) return;
+    const t = e.touches[0];
+    touchRef.current = {
+      active: true,
+      locked: null,
+      startX: t.clientX,
+      startY: t.clientY,
+      startTime: Date.now(),
+      lastX: t.clientX,
+    };
+    setAnimateTrack(false);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const st = touchRef.current;
+    if (!st.active || animatingRef.current) return;
+    const t = e.touches[0];
+    const dx = t.clientX - st.startX;
+    const dy = t.clientY - st.startY;
+    st.lastX = t.clientX;
+
+    if (!st.locked) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+        st.locked = 'h';
+      } else if (Math.abs(dy) > 8) {
+        st.locked = 'v';
+      }
+    }
+
+    if (st.locked === 'h') {
+      setDragOffsetX(dx);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    const st = touchRef.current;
+    if (!st.active) return;
+    st.active = false;
+
+    if (st.locked !== 'h') {
+      setDragOffsetX(0);
+      return;
+    }
+
+    const dx = st.lastX - st.startX;
+    const dt = Math.max(1, Date.now() - st.startTime);
+    const velocity = Math.abs(dx) / dt;
+
+    if (Math.abs(dx) > 52 || velocity > 0.35) {
+      triggerSlide(dx < 0 ? 1 : -1);
     } else {
-      setViewMonth((m) => m + 1);
+      setAnimateTrack(true);
+      setDragOffsetX(0);
+      setTrackPercent(0);
+      window.setTimeout(() => setAnimateTrack(false), 220);
     }
   };
 
@@ -350,15 +467,15 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Monthly Calendar Card */}
+        {/* Monthly Calendar Card with Continuous 3-Panel Swipe */}
         <section className="lg:col-span-7 bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-3">
           {/* Month Navigator */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={prevMonth}
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                onClick={() => triggerSlide(-1)}
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition"
                 aria-label="이전 달"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -368,8 +485,8 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
               </h3>
               <button
                 type="button"
-                onClick={nextMonth}
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                onClick={() => triggerSlide(1)}
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition"
                 aria-label="다음 달"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -379,7 +496,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
             <button
               type="button"
               onClick={goToday}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300"
+              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 active:scale-95 transition"
             >
               오늘
             </button>
@@ -403,64 +520,100 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
             ))}
           </div>
 
-          {/* Day Cells */}
-          <div className="grid grid-cols-7 gap-1">
-            {calendarCells.map((cell, idx) => {
-              if (!cell.dateISO || !cell.dayNum) {
-                return <div key={`empty_${idx}`} className="h-12" />;
-              }
-              const dayEvents = eventsByDate.get(cell.dateISO) || [];
-              const isToday = cell.dateISO === today;
-              const isSelected = cell.dateISO === selectedDate;
-              const dow = idx % 7;
+          {/* Swipeable 3-Panel Calendar Viewport */}
+          <div
+            className="overflow-hidden touch-pan-y select-none"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
+          >
+            <div
+              className="relative w-full will-change-transform"
+              style={{
+                transform: `translate3d(calc(${trackPercent}% + ${dragOffsetX}px), 0, 0)`,
+                transition: animateTrack
+                  ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'none',
+              }}
+            >
+              {panels.map(({ year, month }, panelIdx) => {
+                const panelPosClass =
+                  panelIdx === 0
+                    ? 'absolute top-0 left-0 w-full -translate-x-full'
+                    : panelIdx === 2
+                      ? 'absolute top-0 left-0 w-full translate-x-full'
+                      : 'relative w-full';
+                const cells = buildCalendarCells(year, month);
 
-              // 고유 색상 dot 최대 4개 표시
-              const uniqueColors = Array.from(
-                new Set(dayEvents.map((e) => e.color))
-              ).slice(0, 4);
+                return (
+                  <div key={`panel-${year}-${month}`} className={panelPosClass}>
+                    <div className="grid grid-cols-7 gap-1">
+                      {cells.map((cell, idx) => {
+                        if (!cell.dateISO || !cell.dayNum) {
+                          return (
+                            <div
+                              key={`empty-${year}-${month}-${idx}`}
+                              className="h-12"
+                            />
+                          );
+                        }
+                        const dayEvents = eventsByDate.get(cell.dateISO) || [];
+                        const isToday = cell.dateISO === today;
+                        const isSelected = cell.dateISO === selectedDate;
+                        const dow = idx % 7;
 
-              return (
-                <button
-                  key={cell.dateISO}
-                  type="button"
-                  onClick={() => setSelectedDate(cell.dateISO!)}
-                  className={`h-12 rounded-xl flex flex-col items-center justify-start pt-1.5 transition relative ${
-                    isSelected
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : isToday
-                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold'
-                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/80'
-                  }`}
-                >
-                  <span
-                    className={`text-xs tabular-nums leading-none ${
-                      isSelected
-                        ? 'font-bold text-white'
-                        : dow === 0
-                          ? 'text-rose-500 font-medium'
-                          : dow === 6
-                            ? 'text-blue-500 font-medium'
-                            : 'text-slate-700 dark:text-slate-200 font-medium'
-                    }`}
-                  >
-                    {cell.dayNum}
-                  </span>
+                        const uniqueColors = Array.from(
+                          new Set(dayEvents.map((e) => e.color))
+                        ).slice(0, 4);
 
-                  {uniqueColors.length > 0 && (
-                    <div className="flex items-center gap-0.5 mt-1.5">
-                      {uniqueColors.map((col) => (
-                        <span
-                          key={col}
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isSelected ? 'bg-white/90' : DOT_COLOR[col]
-                          }`}
-                        />
-                      ))}
+                        return (
+                          <button
+                            key={cell.dateISO}
+                            type="button"
+                            onClick={() => setSelectedDate(cell.dateISO!)}
+                            className={`h-12 rounded-xl flex flex-col items-center justify-start pt-1.5 transition relative ${
+                              isSelected
+                                ? 'bg-blue-600 text-white shadow-sm'
+                                : isToday
+                                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold'
+                                  : 'hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                            }`}
+                          >
+                            <span
+                              className={`text-xs tabular-nums leading-none ${
+                                isSelected
+                                  ? 'font-bold text-white'
+                                  : dow === 0
+                                    ? 'text-rose-500 font-medium'
+                                    : dow === 6
+                                      ? 'text-blue-500 font-medium'
+                                      : 'text-slate-700 dark:text-slate-200 font-medium'
+                              }`}
+                            >
+                              {cell.dayNum}
+                            </span>
+
+                            {uniqueColors.length > 0 && (
+                              <div className="flex items-center gap-0.5 mt-1.5">
+                                {uniqueColors.map((col) => (
+                                  <span
+                                    key={col}
+                                    className={`w-1.5 h-1.5 rounded-full ${
+                                      isSelected ? 'bg-white/90' : DOT_COLOR[col]
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </button>
-              );
-            })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Legend */}
