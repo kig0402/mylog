@@ -229,7 +229,20 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
       }
     }
 
-    // 2. 차계부 주유 기록
+    // 2. 차량 구입일 & 차계부 주유 기록
+    if (data.car.purchaseDate) {
+      events.push({
+        id: 'car_purchase',
+        date: data.car.purchaseDate,
+        title: `${data.car.name} 구입(등록)`,
+        subtitle: '차량 등록 기준일',
+        badge: '차량 구입',
+        isUpcoming: false,
+        color: 'emerald',
+        targetTab: 'car',
+      });
+    }
+
     for (const f of data.fuelLogs) {
       if (!f.date) continue;
       events.push({

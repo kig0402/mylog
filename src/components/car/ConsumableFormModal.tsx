@@ -26,7 +26,7 @@ export const ConsumableFormModal: React.FC<ConsumableFormModalProps> = ({
     initial?.intervalMonths ? String(initial.intervalMonths) : ''
   );
   const [lastReplacedDate, setLastReplacedDate] = useState(
-    initial?.lastReplacedDate ?? todayISO()
+    initial?.lastReplacedDate ?? data.car.purchaseDate ?? todayISO()
   );
   const [lastReplacedOdometer, setLastReplacedOdometer] = useState(
     String(initial?.lastReplacedOdometer ?? data.car.odometer)
@@ -133,9 +133,20 @@ export const ConsumableFormModal: React.FC<ConsumableFormModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  최근 교체일
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-500">
+                    최근 교체일
+                  </label>
+                  {data.car.purchaseDate && (
+                    <button
+                      type="button"
+                      onClick={() => setLastReplacedDate(data.car.purchaseDate!)}
+                      className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                    >
+                      차량 구입일 적용
+                    </button>
+                  )}
+                </div>
                 <input
                   type="date"
                   value={lastReplacedDate}

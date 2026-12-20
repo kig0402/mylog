@@ -87,6 +87,7 @@ export interface MyLogItem {
 
 export interface CarProfile {
   name: string;
+  purchaseDate?: string; // YYYY-MM-DD (차량 구입/등록일)
   odometer: number; // km
   odometerUpdatedDate?: string; // YYYY-MM-DD (주행거리 기준일)
   updatedAt: number;

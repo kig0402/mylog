@@ -121,6 +121,7 @@ export function createEmptyData(): MyLogData {
     items: [],
     car: {
       name: '내 자동차',
+      purchaseDate: todayISO(),
       odometer: 0,
       odometerUpdatedDate: todayISO(),
       updatedAt: Date.now(),
@@ -362,6 +363,7 @@ export function createSampleData(): MyLogData {
     ],
     car: {
       name: '더 뉴 아반떼 하이브리드',
+      purchaseDate: addMonthsISO(today, -28),
       odometer: 48620,
       odometerUpdatedDate: addDaysISO(today, -2),
       updatedAt: now,

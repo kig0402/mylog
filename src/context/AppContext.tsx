@@ -68,7 +68,10 @@ interface AppContextValue {
   reactivateItem: (itemId: string) => void;
 
   // Car actions
-  updateCarProfile: (patch: Partial<CarProfile>) => void;
+  updateCarProfile: (
+    patch: Partial<CarProfile>,
+    syncUnreplacedConsumables?: boolean
+  ) => void;
   upsertConsumable: (c: CarConsumable) => void;
   deleteConsumable: (id: string) => void;
   replaceConsumableNow: (consumableId: string) => void;
@@ -489,12 +492,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Car Actions
   const updateCarProfile = useCallback(
-    (patch: Partial<CarProfile>) => {
+    (patch: Partial<CarProfile>, syncUnreplacedConsumables = false) => {
       commit((prev) => {
         const odometerChanged =
           patch.odometer !== undefined && patch.odometer !== prev.car.odometer;
+        const prevPurchase = prev.car.purchaseDate;
+        const nextPurchase = patch.purchaseDate ?? prevPurchase;
+
+        let consumables = prev.consumables;
+        if (syncUnreplacedConsumables && nextPurchase) {
+          consumables = prev.consumables.map((c) => {
+            const isUnreplaced =
+              c.lastReplacedOdometer === 0 ||
+              (prevPurchase && c.lastReplacedDate === prevPurchase);
+            return isUnreplaced
+              ? { ...c, lastReplacedDate: nextPurchase }
+              : c;
+          });
+        }
+
         return {
           ...prev,
+          consumables,
           car: {
             ...prev.car,
             ...patch,
