@@ -2,11 +2,13 @@ import React from 'react';
 import {
   Archive,
   Bell,
+  Calendar,
   Car,
   Cloud,
   CloudOff,
   HardDrive,
   PieChart,
+  Search,
   Settings,
 } from 'lucide-react';
 import { MainTab } from '../types';
@@ -17,6 +19,7 @@ interface DesktopSidebarProps {
   onChange: (tab: MainTab) => void;
   careAlertCount: number;
   onOpenSettings: () => void;
+  onOpenSearch: () => void;
 }
 
 const NAV_ITEMS: {
@@ -27,6 +30,7 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'inventory', label: '보관함', desc: '애장품 · 구독 · 디지털', icon: Archive },
   { id: 'car', label: '차계부', desc: '소모품 · 주유 · 정비', icon: Car },
+  { id: 'calendar', label: '캘린더', desc: '월간 기록 · 교체 예정일', icon: Calendar },
   { id: 'care', label: '케어 · 알림', desc: '도래 항목 · 통합 타임라인', icon: Bell },
   { id: 'stats', label: '통계', desc: '자산 · 구독 · 차량 리포트', icon: PieChart },
 ];
@@ -36,6 +40,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onChange,
   careAlertCount,
   onOpenSettings,
+  onOpenSearch,
 }) => {
   const { syncStatus, user } = useApp();
 
@@ -75,7 +80,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   return (
     <aside className="hidden md:flex md:flex-col w-64 shrink-0 sticky top-0 h-screen bg-white/80 dark:bg-card-dark/80 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800/90 px-4 py-6 select-none">
       {/* Brand */}
-      <div className="flex items-center gap-3 px-2 mb-7">
+      <div className="flex items-center gap-3 px-2 mb-5">
         <img
           src="./icon.svg"
           alt="마이로그"
@@ -90,6 +95,21 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Unified Search Trigger */}
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        className="w-full mb-4 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 text-slate-500 dark:text-slate-400 text-xs transition"
+      >
+        <span className="inline-flex items-center gap-2">
+          <Search className="w-3.5 h-3.5" />
+          통합 검색...
+        </span>
+        <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white dark:bg-card-dark text-slate-400 border border-slate-200 dark:border-slate-700">
+          ⌘K
+        </kbd>
+      </button>
 
       {/* Navigation */}
       <nav className="flex-1 space-y-1">

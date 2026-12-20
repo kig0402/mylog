@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, Plus, Sparkles } from 'lucide-react';
 import { MyLogItem, OwnershipType } from '../../types';
 import { useApp } from '../../context/AppContext';
@@ -18,7 +18,15 @@ type SortOption =
   | 'daily_asc'
   | 'renewal_asc';
 
-export const InventoryTab: React.FC = () => {
+interface InventoryTabProps {
+  externalOpenItemId?: string | null;
+  onClearExternalItem?: () => void;
+}
+
+export const InventoryTab: React.FC<InventoryTabProps> = ({
+  externalOpenItemId,
+  onClearExternalItem,
+}) => {
   const { data, loadSampleData } = useApp();
 
   const [typeFilter, setTypeFilter] = useState<'all' | OwnershipType>('all');
@@ -29,6 +37,13 @@ export const InventoryTab: React.FC = () => {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MyLogItem | null>(null);
+
+  useEffect(() => {
+    if (externalOpenItemId) {
+      setSelectedItemId(externalOpenItemId);
+      onClearExternalItem?.();
+    }
+  }, [externalOpenItemId, onClearExternalItem]);
 
   const selectedItem = useMemo(
     () => data.items.find((i) => i.id === selectedItemId) ?? null,
@@ -119,47 +134,50 @@ export const InventoryTab: React.FC = () => {
         </div>
       )}
 
-      {/* Ownership Type Filter */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-        {(
-          [
-            { id: 'all', label: '전체' },
-            { id: 'physical', label: '실물 애장품' },
-            { id: 'subscription', label: '정기 구독' },
-            { id: 'digital', label: '무형·디지털' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setTypeFilter(tab.id)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${
-              typeFilter === tab.id
-                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                : 'bg-white dark:bg-card-dark text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* Sticky Top Filter & Category Bar */}
+      <div className="sticky top-[calc(56px+max(env(safe-area-inset-top,0px),12px))] md:top-0 z-20 -mx-4 px-4 md:-mx-8 md:px-8 pt-1.5 pb-2.5 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/70 space-y-2.5">
+        {/* Ownership Type Filter */}
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          {(
+            [
+              { id: 'all', label: '전체' },
+              { id: 'physical', label: '실물 애장품' },
+              { id: 'subscription', label: '정기 구독' },
+              { id: 'digital', label: '무형·디지털' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setTypeFilter(tab.id)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${
+                typeFilter === tab.id
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                  : 'bg-white dark:bg-card-dark text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-      {/* Category Filter Chips */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-        {['전체', ...data.settings.categories].map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategoryFilter(cat)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-medium shrink-0 transition ${
-              categoryFilter === cat
-                ? 'bg-blue-600/15 text-blue-700 dark:text-blue-300 font-semibold'
-                : 'bg-slate-200/60 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+        {/* Category Filter Chips */}
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          {['전체', ...data.settings.categories].map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium shrink-0 transition ${
+                categoryFilter === cat
+                  ? 'bg-blue-600/15 text-blue-700 dark:text-blue-300 font-semibold'
+                  : 'bg-slate-200/60 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Status Toggle & Sort Row */}

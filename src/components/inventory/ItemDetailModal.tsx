@@ -532,19 +532,19 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <option value="price">요금</option>
                 </select>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
                 <input
                   type="text"
                   value={newLogText}
                   onChange={(e) => setNewLogText(e.target.value)}
                   placeholder="한 줄 이력 기록 (예: 배터리 점검, 요금 변경)"
-                  className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
+                  className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
                 />
                 <button
                   type="submit"
-                  className="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold flex items-center gap-1"
+                  className="shrink-0 whitespace-nowrap px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-1"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
                   기록
                 </button>
               </div>

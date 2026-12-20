@@ -1,21 +1,27 @@
 import React from 'react';
-import { Cloud, CloudOff, HardDrive, Settings } from 'lucide-react';
+import { Cloud, CloudOff, HardDrive, Search, Settings } from 'lucide-react';
 import { MainTab } from '../types';
 import { useApp } from '../context/AppContext';
 
 interface HeaderProps {
   activeTab: MainTab;
   onOpenSettings: () => void;
+  onOpenSearch: () => void;
 }
 
 const TAB_TITLES: Record<MainTab, string> = {
   inventory: '보관함',
   car: '차계부',
+  calendar: '캘린더',
   care: '케어 · 알림',
   stats: '통계',
 };
 
-export const Header: React.FC<HeaderProps> = ({ activeTab, onOpenSettings }) => {
+export const Header: React.FC<HeaderProps> = ({
+  activeTab,
+  onOpenSettings,
+  onOpenSearch,
+}) => {
   const { syncStatus } = useApp();
 
   const renderSyncPill = () => {
@@ -70,8 +76,16 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onOpenSettings }) => 
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {renderSyncPill()}
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 active:scale-95 transition"
+            aria-label="통합 검색"
+          >
+            <Search className="w-5 h-5" />
+          </button>
           <button
             type="button"
             onClick={onOpenSettings}

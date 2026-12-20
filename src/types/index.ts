@@ -6,7 +6,9 @@ export type BillingCycle = 'monthly' | 'yearly' | 'custom';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-export type MainTab = 'inventory' | 'car' | 'care' | 'stats';
+export type FontScale = 'sm' | 'md' | 'lg';
+
+export type MainTab = 'inventory' | 'car' | 'calendar' | 'care' | 'stats';
 
 export interface BadgeConfig {
   emoji: string;
@@ -86,6 +88,7 @@ export interface MyLogItem {
 export interface CarProfile {
   name: string;
   odometer: number; // km
+  odometerUpdatedDate?: string; // YYYY-MM-DD (주행거리 기준일)
   updatedAt: number;
 }
 
@@ -124,6 +127,7 @@ export interface MaintenanceLog {
 
 export interface AppSettings {
   theme: ThemeMode;
+  fontScale?: FontScale;
   notificationsEnabled: boolean;
   categories: string[];
 }

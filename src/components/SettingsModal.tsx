@@ -16,7 +16,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ThemeMode } from '../types';
+import { FontScale, ThemeMode } from '../types';
 import { useApp } from '../context/AppContext';
 import { getFirebaseProjectId } from '../services/firebase';
 
@@ -140,6 +140,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                   >
                     <Icon className="w-4 h-4" />
                     {label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 글자 크기 조절 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
+              글자 크기
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'sm', label: '작게', preview: 'text-xs' },
+                  { id: 'md', label: '보통', preview: 'text-sm' },
+                  { id: 'lg', label: '크게', preview: 'text-base' },
+                ] as { id: FontScale; label: string; preview: string }[]
+              ).map((opt) => {
+                const selected = (data.settings.fontScale || 'md') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateSettings({ fontScale: opt.id })}
+                    className={`py-2.5 rounded-xl font-semibold border transition flex items-center justify-center gap-1 ${
+                      selected
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <span className={opt.preview}>가</span>
+                    <span className="text-xs">{opt.label}</span>
                   </button>
                 );
               })}
@@ -293,19 +326,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                 </span>
               ))}
             </div>
-            <form onSubmit={handleAddCategory} className="flex gap-2">
+            <form onSubmit={handleAddCategory} className="flex gap-2 items-center">
               <input
                 type="text"
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
                 placeholder="새 카테고리명 입력"
-                className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
               />
               <button
                 type="submit"
-                className="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold flex items-center gap-1"
+                className="shrink-0 whitespace-nowrap px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-1"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 shrink-0" />
                 추가
               </button>
             </form>

@@ -223,6 +223,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => media.removeEventListener('change', applyTheme);
   }, [data.settings.theme]);
 
+  // 글자 크기(fontScale) 적용
+  useEffect(() => {
+    const scale = data.settings.fontScale || 'md';
+    const px = scale === 'sm' ? '14.5px' : scale === 'lg' ? '17.5px' : '16px';
+    document.documentElement.style.fontSize = px;
+  }, [data.settings.fontScale]);
+
   // 로컬 알림 동기화
   useEffect(() => {
     void syncLocalNotifications(data);
@@ -443,14 +450,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   // Car Actions
   const updateCarProfile = useCallback(
     (patch: Partial<CarProfile>) => {
-      commit((prev) => ({
-        ...prev,
-        car: {
-          ...prev.car,
-          ...patch,
-          updatedAt: Date.now(),
-        },
-      }));
+      commit((prev) => {
+        const odometerChanged =
+          patch.odometer !== undefined && patch.odometer !== prev.car.odometer;
+        return {
+          ...prev,
+          car: {
+            ...prev.car,
+            ...patch,
+            odometerUpdatedDate:
+              patch.odometerUpdatedDate ??
+              (odometerChanged ? todayISO() : prev.car.odometerUpdatedDate),
+            updatedAt: Date.now(),
+          },
+        };
+      });
       showToast('차량 정보가 업데이트되었습니다.');
     },
     [commit, showToast]
@@ -526,16 +540,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         const fuelLogs = exists
           ? prev.fuelLogs.map((f) => (f.id === log.id ? log : f))
           : [log, ...prev.fuelLogs];
-        const nextOdometer =
-          log.odometer > prev.car.odometer ? log.odometer : prev.car.odometer;
+        const odoUpdated = log.odometer > prev.car.odometer;
+        const nextOdometer = odoUpdated ? log.odometer : prev.car.odometer;
         return {
           ...prev,
           fuelLogs,
           car: {
             ...prev.car,
             odometer: nextOdometer,
-            updatedAt:
-              nextOdometer !== prev.car.odometer ? Date.now() : prev.car.updatedAt,
+            odometerUpdatedDate: odoUpdated
+              ? log.date
+              : prev.car.odometerUpdatedDate,
+            updatedAt: odoUpdated ? Date.now() : prev.car.updatedAt,
           },
         };
       });
@@ -563,8 +579,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           ? prev.maintenanceLogs.map((m) => (m.id === log.id ? log : m))
           : [log, ...prev.maintenanceLogs];
 
-        const nextOdometer =
-          log.odometer > prev.car.odometer ? log.odometer : prev.car.odometer;
+        const odoUpdated = log.odometer > prev.car.odometer;
+        const nextOdometer = odoUpdated ? log.odometer : prev.car.odometer;
 
         let consumables = prev.consumables;
         if (syncConsumableNames && syncConsumableNames.length > 0) {
@@ -592,8 +608,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           car: {
             ...prev.car,
             odometer: nextOdometer,
-            updatedAt:
-              nextOdometer !== prev.car.odometer ? Date.now() : prev.car.updatedAt,
+            odometerUpdatedDate: odoUpdated
+              ? log.date
+              : prev.car.odometerUpdatedDate,
+            updatedAt: odoUpdated ? Date.now() : prev.car.updatedAt,
           },
         };
       });
@@ -691,6 +709,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       settings: {
         ...sample.settings,
         theme: prev.settings.theme,
+        fontScale: prev.settings.fontScale || 'md',
         notificationsEnabled: prev.settings.notificationsEnabled,
       },
     }));
@@ -704,6 +723,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       settings: {
         ...empty.settings,
         theme: prev.settings.theme,
+        fontScale: prev.settings.fontScale || 'md',
         notificationsEnabled: prev.settings.notificationsEnabled,
       },
     }));

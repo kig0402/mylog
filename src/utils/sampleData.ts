@@ -120,6 +120,7 @@ export function createEmptyData(): MyLogData {
     car: {
       name: '내 자동차',
       odometer: 0,
+      odometerUpdatedDate: todayISO(),
       updatedAt: Date.now(),
     },
     consumables: createDefaultConsumables(0, todayISO()),
@@ -127,6 +128,7 @@ export function createEmptyData(): MyLogData {
     maintenanceLogs: [],
     settings: {
       theme: 'system',
+      fontScale: 'md',
       notificationsEnabled: true,
       categories: [...DEFAULT_CATEGORIES],
     },
@@ -359,6 +361,7 @@ export function createSampleData(): MyLogData {
     car: {
       name: '더 뉴 아반떼 하이브리드',
       odometer: 48620,
+      odometerUpdatedDate: addDaysISO(today, -2),
       updatedAt: now,
     },
     consumables: [
@@ -513,6 +516,7 @@ export function createSampleData(): MyLogData {
     ],
     settings: {
       theme: 'system',
+      fontScale: 'md',
       notificationsEnabled: true,
       categories: [...DEFAULT_CATEGORIES],
     },

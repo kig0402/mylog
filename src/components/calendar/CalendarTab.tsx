@@ -1,0 +1,539 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import {
+  addDaysISO,
+  addMonthsISO,
+  formatDate,
+  formatKRW,
+  formatNumber,
+  todayISO,
+} from '../../utils/format';
+
+export interface CalendarEvent {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  subtitle: string;
+  badge: string;
+  isUpcoming: boolean;
+  color: 'blue' | 'rose' | 'emerald' | 'amber' | 'slate';
+  targetTab: 'inventory' | 'car';
+  itemId?: string;
+}
+
+interface CalendarTabProps {
+  onOpenItem: (itemId: string) => void;
+  onGoCar: () => void;
+}
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+const DOT_COLOR: Record<CalendarEvent['color'], string> = {
+  blue: 'bg-blue-500',
+  rose: 'bg-rose-500',
+  emerald: 'bg-emerald-500',
+  amber: 'bg-amber-500',
+  slate: 'bg-slate-400',
+};
+
+const BADGE_STYLE: Record<CalendarEvent['color'], string> = {
+  blue: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
+  rose: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+  emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+  amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  slate: 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300',
+};
+
+export const CalendarTab: React.FC<CalendarTabProps> = ({
+  onOpenItem,
+  onGoCar,
+}) => {
+  const { data } = useApp();
+  const today = todayISO();
+
+  const [viewYear, setViewYear] = useState(() => Number(today.slice(0, 4)));
+  const [viewMonth, setViewMonth] = useState(() => Number(today.slice(5, 7))); // 1~12
+  const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [filterMode, setFilterMode] = useState<'all' | 'record' | 'upcoming'>('all');
+
+  const allEvents = useMemo<CalendarEvent[]>(() => {
+    const events: CalendarEvent[] = [];
+
+    // 1. 보관함 아이템 관련 날짜 + 예정일
+    for (const item of data.items) {
+      if (item.startDate) {
+        events.push({
+          id: `start_${item.id}`,
+          date: item.startDate,
+          title: item.name,
+          subtitle: `${item.category} · ${formatKRW(item.price)}`,
+          badge: item.ownershipType === 'subscription' ? '구독 시작' : '구입',
+          isUpcoming: false,
+          color: 'blue',
+          targetTab: 'inventory',
+          itemId: item.id,
+        });
+      }
+
+      if (item.status === 'archived' && item.archivedDate) {
+        events.push({
+          id: `arch_${item.id}`,
+          date: item.archivedDate,
+          title: item.name,
+          subtitle: item.ownershipType === 'subscription' ? '구독 해지 완료' : '졸업·폐기 처리',
+          badge: item.ownershipType === 'subscription' ? '해지' : '졸업',
+          isUpcoming: false,
+          color: 'slate',
+          targetTab: 'inventory',
+          itemId: item.id,
+        });
+      }
+
+      // 정기 구독 다음 결제 예정일
+      if (
+        item.ownershipType === 'subscription' &&
+        item.status !== 'archived' &&
+        item.subscription?.nextBillingDate
+      ) {
+        events.push({
+          id: `sub_next_${item.id}`,
+          date: item.subscription.nextBillingDate,
+          title: item.name,
+          subtitle: `결제 예정 ${formatKRW(item.price)}${
+            item.subscription.paymentMethod
+              ? ` · ${item.subscription.paymentMethod}`
+              : ''
+          }`,
+          badge: '결제 예정',
+          isUpcoming: true,
+          color: 'rose',
+          targetTab: 'inventory',
+          itemId: item.id,
+        });
+      }
+
+      // 전자기기 보증 만료 예정일
+      if (item.electronics?.warrantyExpiryDate) {
+        events.push({
+          id: `warranty_${item.id}`,
+          date: item.electronics.warrantyExpiryDate,
+          title: `${item.name} 보증 만료`,
+          subtitle: item.category,
+          badge: '보증 만료',
+          isUpcoming: item.electronics.warrantyExpiryDate >= today,
+          color: 'amber',
+          targetTab: 'inventory',
+          itemId: item.id,
+        });
+      }
+
+      // 만년필 세척 예정일
+      if (
+        item.fountainPen &&
+        item.category === '만년필' &&
+        item.status !== 'archived'
+      ) {
+        const refDate =
+          item.fountainPen.lastCleanedDate ||
+          item.fountainPen.inkedDate ||
+          item.startDate;
+        if (refDate) {
+          const nextClean = addDaysISO(
+            refDate,
+            Math.max(1, item.fountainPen.cleaningCycleDays || 30)
+          );
+          events.push({
+            id: `pen_next_${item.id}`,
+            date: nextClean,
+            title: `${item.name} 세척 예정`,
+            subtitle: `주기 ${item.fountainPen.cleaningCycleDays || 30}일`,
+            badge: '세척 예정',
+            isUpcoming: true,
+            color: 'amber',
+            targetTab: 'inventory',
+            itemId: item.id,
+          });
+        }
+      }
+
+      // 생애주기 타임라인 모든 이력
+      for (const tl of item.timeline) {
+        if (!tl.date) continue;
+        events.push({
+          id: `tl_${item.id}_${tl.id}`,
+          date: tl.date,
+          title: item.name,
+          subtitle: tl.content,
+          badge: '이력',
+          isUpcoming: false,
+          color: 'blue',
+          targetTab: 'inventory',
+          itemId: item.id,
+        });
+      }
+    }
+
+    // 2. 차계부 주유 기록
+    for (const f of data.fuelLogs) {
+      if (!f.date) continue;
+      events.push({
+        id: `fuel_${f.id}`,
+        date: f.date,
+        title: `${f.stationName} 주유`,
+        subtitle: `${formatKRW(f.totalCost)} · ${f.liters.toFixed(1)}L (${formatNumber(f.odometer)}km)`,
+        badge: '주유',
+        isUpcoming: false,
+        color: 'emerald',
+        targetTab: 'car',
+      });
+    }
+
+    // 3. 차계부 정비 이력
+    for (const m of data.maintenanceLogs) {
+      if (!m.date) continue;
+      events.push({
+        id: `maint_${m.id}`,
+        date: m.date,
+        title: `${m.shopName} · ${m.items.join(', ')}`,
+        subtitle: `${formatKRW(m.totalCost)} (${formatNumber(m.odometer)}km)`,
+        badge: '정비',
+        isUpcoming: false,
+        color: 'emerald',
+        targetTab: 'car',
+      });
+    }
+
+    // 4. 차계부 소모품 최근 교체일 & 향후 교체 예정일
+    for (const c of data.consumables) {
+      if (c.lastReplacedDate) {
+        events.push({
+          id: `cons_last_${c.id}`,
+          date: c.lastReplacedDate,
+          title: `${c.name} 교체`,
+          subtitle: `${data.car.name} · ${formatNumber(c.lastReplacedOdometer)}km`,
+          badge: '소모품 교체',
+          isUpcoming: false,
+          color: 'emerald',
+          targetTab: 'car',
+        });
+
+        if (c.intervalMonths && c.intervalMonths > 0) {
+          const nextDate = addMonthsISO(c.lastReplacedDate, c.intervalMonths);
+          events.push({
+            id: `cons_next_${c.id}`,
+            date: nextDate,
+            title: `${c.name} 교체 예정`,
+            subtitle: `${data.car.name} · 주기 ${c.intervalMonths}개월${
+              c.intervalKm ? ` / ${formatNumber(c.intervalKm)}km` : ''
+            }`,
+            badge: '교체 예정',
+            isUpcoming: true,
+            color: 'amber',
+            targetTab: 'car',
+          });
+        }
+      }
+    }
+
+    return events.filter((ev) => {
+      if (filterMode === 'record') return !ev.isUpcoming;
+      if (filterMode === 'upcoming') return ev.isUpcoming;
+      return true;
+    });
+  }, [data, filterMode, today]);
+
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const ev of allEvents) {
+      const key = ev.date.slice(0, 10);
+      const arr = map.get(key) || [];
+      arr.push(ev);
+      map.set(key, arr);
+    }
+    return map;
+  }, [allEvents]);
+
+  const monthPrefix = `${viewYear}-${String(viewMonth).padStart(2, '0')}`;
+
+  const calendarCells = useMemo(() => {
+    const firstDay = new Date(viewYear, viewMonth - 1, 1);
+    const startWeekday = firstDay.getDay(); // 0=Sun
+    const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+
+    const cells: { dateISO: string | null; dayNum: number | null }[] = [];
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push({ dateISO: null, dayNum: null });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      cells.push({ dateISO: iso, dayNum: d });
+    }
+    return cells;
+  }, [viewYear, viewMonth]);
+
+  const selectedDayEvents = eventsByDate.get(selectedDate) || [];
+
+  const monthEventCount = useMemo(() => {
+    return allEvents.filter((e) => e.date.startsWith(monthPrefix)).length;
+  }, [allEvents, monthPrefix]);
+
+  const prevMonth = () => {
+    if (viewMonth === 1) {
+      setViewYear((y) => y - 1);
+      setViewMonth(12);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const nextMonth = () => {
+    if (viewMonth === 12) {
+      setViewYear((y) => y + 1);
+      setViewMonth(1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const goToday = () => {
+    setViewYear(Number(today.slice(0, 4)));
+    setViewMonth(Number(today.slice(5, 7)));
+    setSelectedDate(today);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Desktop Header */}
+      <div className="hidden md:flex items-center justify-between pb-1">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            캘린더
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            구입·졸업·주유·정비 이력과 향후 소모품·구독 예정일을 월간으로 확인하세요
+          </p>
+        </div>
+      </div>
+
+      {/* Filter Row */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-1.5">
+          {(
+            [
+              { id: 'all', label: '전체' },
+              { id: 'record', label: '기록' },
+              { id: 'upcoming', label: '향후 예정' },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilterMode(f.id)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+                filterMode === f.id
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                  : 'bg-white dark:bg-card-dark text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] text-slate-400 tabular-nums">
+          이번 달 {monthEventCount}건
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Monthly Calendar Card */}
+        <section className="lg:col-span-7 bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-3">
+          {/* Month Navigator */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={prevMonth}
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="이전 달"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <h3 className="text-base font-bold tabular-nums px-1 text-slate-900 dark:text-white">
+                {viewYear}.{String(viewMonth).padStart(2, '0')}
+              </h3>
+              <button
+                type="button"
+                onClick={nextMonth}
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="다음 달"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={goToday}
+              className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300"
+            >
+              오늘
+            </button>
+          </div>
+
+          {/* Weekday Headers */}
+          <div className="grid grid-cols-7 text-center text-[11px] font-semibold">
+            {WEEKDAYS.map((w, i) => (
+              <div
+                key={w}
+                className={`py-1 ${
+                  i === 0
+                    ? 'text-rose-500'
+                    : i === 6
+                      ? 'text-blue-500'
+                      : 'text-slate-400'
+                }`}
+              >
+                {w}
+              </div>
+            ))}
+          </div>
+
+          {/* Day Cells */}
+          <div className="grid grid-cols-7 gap-1">
+            {calendarCells.map((cell, idx) => {
+              if (!cell.dateISO || !cell.dayNum) {
+                return <div key={`empty_${idx}`} className="h-12" />;
+              }
+              const dayEvents = eventsByDate.get(cell.dateISO) || [];
+              const isToday = cell.dateISO === today;
+              const isSelected = cell.dateISO === selectedDate;
+              const dow = idx % 7;
+
+              // 고유 색상 dot 최대 4개 표시
+              const uniqueColors = Array.from(
+                new Set(dayEvents.map((e) => e.color))
+              ).slice(0, 4);
+
+              return (
+                <button
+                  key={cell.dateISO}
+                  type="button"
+                  onClick={() => setSelectedDate(cell.dateISO!)}
+                  className={`h-12 rounded-xl flex flex-col items-center justify-start pt-1.5 transition relative ${
+                    isSelected
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : isToday
+                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                  }`}
+                >
+                  <span
+                    className={`text-xs tabular-nums leading-none ${
+                      isSelected
+                        ? 'font-bold text-white'
+                        : dow === 0
+                          ? 'text-rose-500 font-medium'
+                          : dow === 6
+                            ? 'text-blue-500 font-medium'
+                            : 'text-slate-700 dark:text-slate-200 font-medium'
+                    }`}
+                  >
+                    {cell.dayNum}
+                  </span>
+
+                  {uniqueColors.length > 0 && (
+                    <div className="flex items-center gap-0.5 mt-1.5">
+                      {uniqueColors.map((col) => (
+                        <span
+                          key={col}
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isSelected ? 'bg-white/90' : DOT_COLOR[col]
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Legend */}
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-blue-500" />
+              보관함·이력
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              주유·정비·교체
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
+              구독 결제 예정
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              소모품·세척 예정
+            </span>
+          </div>
+        </section>
+
+        {/* Selected Date Events */}
+        <section className="lg:col-span-5 bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white tabular-nums">
+              <CalendarIcon className="w-4 h-4 text-blue-500" />
+              {formatDate(selectedDate)}
+            </h3>
+            <span className="text-xs text-slate-400 tabular-nums">
+              {selectedDayEvents.length}건
+            </span>
+          </div>
+
+          {selectedDayEvents.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-6">
+              선택한 날짜에 등록된 일정이나 기록이 없습니다.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {selectedDayEvents.map((ev) => (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => {
+                    if (ev.targetTab === 'inventory' && ev.itemId) {
+                      onOpenItem(ev.itemId);
+                    } else {
+                      onGoCar();
+                    }
+                  }}
+                  className="w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 transition space-y-1"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${BADGE_STYLE[ev.color]}`}
+                    >
+                      {ev.badge}
+                    </span>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {ev.title}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {ev.subtitle}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};

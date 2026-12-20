@@ -1,5 +1,5 @@
 import React from 'react';
-import { Archive, Bell, Car, PieChart } from 'lucide-react';
+import { Archive, Bell, Calendar, Car, PieChart } from 'lucide-react';
 import { MainTab } from '../types';
 
 interface BottomNavProps {
@@ -11,6 +11,7 @@ interface BottomNavProps {
 const NAV_ITEMS: { id: MainTab; label: string; icon: React.FC<{ className?: string }> }[] = [
   { id: 'inventory', label: '보관함', icon: Archive },
   { id: 'car', label: '차계부', icon: Car },
+  { id: 'calendar', label: '캘린더', icon: Calendar },
   { id: 'care', label: '케어·알림', icon: Bell },
   { id: 'stats', label: '통계', icon: PieChart },
 ];
@@ -22,7 +23,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 }) => {
   return (
     <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/90 dark:bg-card-dark/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800">
-      <div className="max-w-lg mx-auto grid grid-cols-4 h-[60px] pt-1.5 pb-1 px-2">
+      <div className="max-w-lg mx-auto grid grid-cols-5 h-[60px] pt-1.5 pb-1 px-1">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (
@@ -44,7 +45,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   </span>
                 )}
               </div>
-              <span className={`text-[11px] ${active ? 'font-semibold' : 'font-medium'}`}>
+              <span className={`text-[10px] whitespace-nowrap ${active ? 'font-semibold' : 'font-medium'}`}>
                 {label}
               </span>
             </button>
