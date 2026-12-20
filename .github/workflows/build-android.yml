@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -28,14 +31,6 @@ jobs:
         run: npm install
 
       - name: Build web bundle
-        env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_SYNC_DOC_ID: ${{ secrets.VITE_FIREBASE_SYNC_DOC_ID }}
         run: npm run build
 
       - name: Add and Sync Capacitor Android platform
@@ -58,9 +53,23 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: Prepare direct APK filename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk mylog-latest.apk
+
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mylog-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: mylog-latest.apk
           retention-days: 14
+
+      - name: Publish direct APK to GitHub Releases (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: MyLog 최신 APK
+          body: |
+            갤럭시 S25 / 안드로이드용 최신 마이로그(MyLog) APK입니다.
+            아래 `mylog-latest.apk`를 누르면 압축 해제 없이 바로 설치할 수 있습니다.
+          files: mylog-latest.apk
+          make_latest: true
