@@ -1,0 +1,338 @@
+import React, { useRef, useState } from 'react';
+import {
+  Bell,
+  Cloud,
+  Database,
+  Download,
+  Moon,
+  Plus,
+  RotateCcw,
+  Smartphone,
+  Sparkles,
+  Sun,
+  Tag,
+  Upload,
+  X,
+} from 'lucide-react';
+import { ThemeMode } from '../types';
+import { useApp } from '../context/AppContext';
+import { getFirebaseProjectId, getSyncDocId, isFirebaseConfigured } from '../services/firebase';
+
+interface SettingsModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
+  const {
+    data,
+    syncStatus,
+    updateSettings,
+    addCategory,
+    deleteCategory,
+    loadSampleData,
+    resetAllData,
+    exportBackupJson,
+    importBackupJson,
+    showToast,
+  } = useApp();
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [newCategory, setNewCategory] = useState('');
+  const [confirmAction, setConfirmAction] = useState<'sample' | 'reset' | null>(null);
+
+  if (!open) return null;
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = importBackupJson(text);
+      if (!res.ok) {
+        showToast(res.error || '복원에 실패했습니다.');
+      }
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleAddCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategory.trim()) return;
+    addCategory(newCategory.trim());
+    setNewCategory('');
+  };
+
+  const themes: { id: ThemeMode; label: string; icon: React.FC<{ className?: string }> }[] = [
+    { id: 'system', label: '시스템', icon: Smartphone },
+    { id: 'light', label: '주간', icon: Sun },
+    { id: 'dark', label: '다크', icon: Moon },
+  ];
+
+  const fbConfigured = isFirebaseConfigured();
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
+      <div className="w-full max-w-lg max-h-[90vh] flex flex-col bg-surface-light dark:bg-surface-dark rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
+        {/* Top bar */}
+        <div className="flex items-center justify-between px-5 py-4 bg-white dark:bg-card-dark border-b border-slate-200/80 dark:border-slate-800">
+          <h2 className="text-base font-bold">설정 및 데이터 관리</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-4 space-y-4 safe-bottom">
+          {/* 테마 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
+              화면 테마
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              {themes.map(({ id, label, icon: Icon }) => {
+                const selected = data.settings.theme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => updateSettings({ theme: id })}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold border transition ${
+                      selected
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 로컬 알림 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <Bell className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">안드로이드 로컬 푸시 알림</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    만년필 세척 도래, 구독 갱신 D-3, 차량 소모품 교체 임박 알림
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={data.settings.notificationsEnabled}
+                onClick={() =>
+                  updateSettings({
+                    notificationsEnabled: !data.settings.notificationsEnabled,
+                  })
+                }
+                className={`relative w-12 h-7 rounded-full transition shrink-0 ${
+                  data.settings.notificationsEnabled
+                    ? 'bg-blue-600'
+                    : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                    data.settings.notificationsEnabled ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          </section>
+
+          {/* Firebase 동기화 상태 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+            <div className="flex items-center gap-2 mb-2">
+              <Cloud className="w-4 h-4 text-blue-500" />
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                데이터 동기화 상태
+              </h3>
+            </div>
+            {fbConfigured ? (
+              <div className="text-xs space-y-1 text-slate-600 dark:text-slate-300">
+                <p>
+                  상태:{' '}
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    Firebase Firestore 연결 ({syncStatus})
+                  </span>
+                </p>
+                <p>프로젝트 ID: <code className="font-mono">{getFirebaseProjectId()}</code></p>
+                <p>동기화 문서: <code className="font-mono">mylog_workspaces/{getSyncDocId()}</code></p>
+                <p className="text-[11px] text-slate-400 pt-1">
+                  오프라인 지속성이 활성화되어 네트워크가 끊겨도 즉시 저장 후 자동 동기화됩니다.
+                </p>
+              </div>
+            ) : (
+              <div className="text-xs space-y-1 text-slate-600 dark:text-slate-300">
+                <p>
+                  상태:{' '}
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    로컬 저장소 모드 (LocalStorage 폴백)
+                  </span>
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  <code className="font-mono">.env</code>에 Firebase 환경변수를 설정하면 실시간 클라우드 동기화와 오프라인 캐시가 자동으로 활성화됩니다.
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* 카테고리 편집 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+            <div className="flex items-center gap-2 mb-3">
+              <Tag className="w-4 h-4 text-slate-500" />
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                보관함 세부 카테고리 관리
+              </h3>
+            </div>
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {data.settings.categories.map((cat) => (
+                <span
+                  key={cat}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  {cat}
+                  {cat !== '기타' && (
+                    <button
+                      type="button"
+                      onClick={() => deleteCategory(cat)}
+                      className="text-slate-400 hover:text-rose-500 ml-0.5"
+                      aria-label={`${cat} 삭제`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+            <form onSubmit={handleAddCategory} className="flex gap-2">
+              <input
+                type="text"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                placeholder="새 카테고리명 입력"
+                className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              />
+              <button
+                type="submit"
+                className="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                추가
+              </button>
+            </form>
+          </section>
+
+          {/* JSON 백업 및 복원 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+            <div className="flex items-center gap-2 mb-3">
+              <Database className="w-4 h-4 text-slate-500" />
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                JSON 백업 및 복원 (섬네일 포함)
+              </h3>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={exportBackupJson}
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold active:scale-95 transition"
+              >
+                <Download className="w-4 h-4" />
+                JSON 내보내기
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 active:scale-95 transition"
+              >
+                <Upload className="w-4 h-4" />
+                JSON 가져오기
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportFile}
+                className="hidden"
+              />
+            </div>
+          </section>
+
+          {/* 샘플 데이터 / 초기화 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
+              체험용 샘플 데이터 · 초기화
+            </h3>
+            {confirmAction ? (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
+                <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                  {confirmAction === 'sample'
+                    ? '현재 데이터를 샘플 데이터로 덮어쓸까요?'
+                    : '모든 보관함·차계부 데이터를 삭제하고 초기화할까요?'}
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (confirmAction === 'sample') loadSampleData();
+                      else resetAllData();
+                      setConfirmAction(null);
+                    }}
+                    className={`flex-1 py-2 rounded-lg text-xs font-semibold text-white ${
+                      confirmAction === 'reset' ? 'bg-rose-600' : 'bg-blue-600'
+                    }`}
+                  >
+                    확인
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction(null)}
+                    className="flex-1 py-2 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                  >
+                    취소
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction('sample')}
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold active:scale-95 transition"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  샘플 불러오기
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction('reset')}
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold active:scale-95 transition"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  전체 초기화
+                </button>
+              </div>
+            )}
+          </section>
+
+          <p className="text-center text-[11px] text-slate-400 pb-2">
+            마이로그 (MyLog) v1.0 · 개인 생활 자산·구독·차계부 통합 관리
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,747 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import {
+  AppSettings,
+  CarConsumable,
+  CarProfile,
+  FuelLog,
+  MaintenanceLog,
+  MyLogData,
+  MyLogItem,
+  SyncStatus,
+  TimelineEntry,
+} from '../types';
+import {
+  loadLocalData,
+  saveData,
+  subscribeRemoteData,
+} from '../services/storage';
+import { createEmptyData, createSampleData } from '../utils/sampleData';
+import {
+  advanceBillingDate,
+  todayISO,
+  uid,
+} from '../utils/format';
+import {
+  requestNotificationPermission,
+  syncLocalNotifications,
+} from '../utils/notifications';
+
+interface AppContextValue {
+  data: MyLogData;
+  syncStatus: SyncStatus;
+  toast: string | null;
+  showToast: (msg: string) => void;
+
+  // Inventory actions
+  upsertItem: (item: MyLogItem) => void;
+  deleteItem: (id: string) => void;
+  addTimelineEntry: (
+    itemId: string,
+    entry: Omit<TimelineEntry, 'id' | 'createdAt'>
+  ) => void;
+  deleteTimelineEntry: (itemId: string, entryId: string) => void;
+  markPenCleaned: (itemId: string) => void;
+  changePenInk: (itemId: string, inkName: string, inkColorTag: string) => void;
+  confirmSubscriptionPayment: (itemId: string) => void;
+  archiveItem: (itemId: string, archivedDate?: string, note?: string) => void;
+  reactivateItem: (itemId: string) => void;
+
+  // Car actions
+  updateCarProfile: (patch: Partial<CarProfile>) => void;
+  upsertConsumable: (c: CarConsumable) => void;
+  deleteConsumable: (id: string) => void;
+  replaceConsumableNow: (consumableId: string) => void;
+  upsertFuelLog: (log: FuelLog) => void;
+  deleteFuelLog: (id: string) => void;
+  upsertMaintenanceLog: (log: MaintenanceLog, syncConsumableNames?: string[]) => void;
+  deleteMaintenanceLog: (id: string) => void;
+
+  // Settings & Backup
+  updateSettings: (patch: Partial<AppSettings>) => void;
+  addCategory: (name: string) => void;
+  renameCategory: (oldName: string, newName: string) => void;
+  deleteCategory: (name: string) => void;
+  loadSampleData: () => void;
+  resetAllData: () => void;
+  exportBackupJson: () => void;
+  importBackupJson: (jsonText: string) => { ok: boolean; error?: string };
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [data, setData] = useState<MyLogData>(() => loadLocalData());
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const lastLocalWriteRef = useRef<number>(0);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 2600);
+  }, []);
+
+  const commit = useCallback((updater: (prev: MyLogData) => MyLogData) => {
+    setData((prev) => {
+      const next = {
+        ...updater(prev),
+        updatedAt: Date.now(),
+      };
+      lastLocalWriteRef.current = next.updatedAt;
+      void saveData(next);
+      return next;
+    });
+  }, []);
+
+  // Firestore 실시간 구독
+  useEffect(() => {
+    const unsub = subscribeRemoteData(
+      (remote) => {
+        // 방금 로컬에서 쓴 내용보다 오래된 원격 스냅샷은 무시
+        if (remote.updatedAt && remote.updatedAt >= lastLocalWriteRef.current) {
+          setData(remote);
+        }
+      },
+      (status) => setSyncStatus(status)
+    );
+
+    const handleOnline = () => {
+      if (syncStatus === 'offline') setSyncStatus('synced');
+    };
+    const handleOffline = () => {
+      if (syncStatus === 'synced') setSyncStatus('offline');
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      if (unsub) unsub();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // 테마(시스템 / 주간 / 다크) 적용
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const applyTheme = () => {
+      const isDark =
+        data.settings.theme === 'dark' ||
+        (data.settings.theme === 'system' && media.matches);
+      root.classList.toggle('dark', isDark);
+
+      if (Capacitor.isNativePlatform()) {
+        void StatusBar.setStyle({
+          style: isDark ? Style.Dark : Style.Light,
+        }).catch(() => {});
+      }
+    };
+
+    applyTheme();
+    media.addEventListener('change', applyTheme);
+    return () => media.removeEventListener('change', applyTheme);
+  }, [data.settings.theme]);
+
+  // 로컬 알림 동기화
+  useEffect(() => {
+    void syncLocalNotifications(data);
+  }, [data.items, data.consumables, data.car.odometer, data.settings.notificationsEnabled]);
+
+  // Inventory Actions
+  const upsertItem = useCallback(
+    (item: MyLogItem) => {
+      commit((prev) => {
+        const exists = prev.items.some((i) => i.id === item.id);
+        const items = exists
+          ? prev.items.map((i) => (i.id === item.id ? item : i))
+          : [item, ...prev.items];
+        return { ...prev, items };
+      });
+    },
+    [commit]
+  );
+
+  const deleteItem = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.filter((i) => i.id !== id),
+      }));
+      showToast('항목이 삭제되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const addTimelineEntry = useCallback(
+    (itemId: string, entry: Omit<TimelineEntry, 'id' | 'createdAt'>) => {
+      const newEntry: TimelineEntry = {
+        ...entry,
+        id: uid('tl'),
+        createdAt: Date.now(),
+      };
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === itemId
+            ? {
+                ...item,
+                timeline: [newEntry, ...item.timeline],
+                updatedAt: Date.now(),
+              }
+            : item
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const deleteTimelineEntry = useCallback(
+    (itemId: string, entryId: string) => {
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === itemId
+            ? {
+                ...item,
+                timeline: item.timeline.filter((t) => t.id !== entryId),
+                updatedAt: Date.now(),
+              }
+            : item
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const markPenCleaned = useCallback(
+    (itemId: string) => {
+      const today = todayISO();
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) => {
+          if (item.id !== itemId || !item.fountainPen) return item;
+          const entry: TimelineEntry = {
+            id: uid('tl'),
+            date: today,
+            type: 'cleaning',
+            content: '만년필 세척 완료',
+            createdAt: Date.now(),
+          };
+          return {
+            ...item,
+            fountainPen: {
+              ...item.fountainPen,
+              lastCleanedDate: today,
+            },
+            timeline: [entry, ...item.timeline],
+            updatedAt: Date.now(),
+          };
+        }),
+      }));
+      showToast('세척 완료로 기록되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const changePenInk = useCallback(
+    (itemId: string, inkName: string, inkColorTag: string) => {
+      const today = todayISO();
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) => {
+          if (item.id !== itemId || !item.fountainPen) return item;
+          const entry: TimelineEntry = {
+            id: uid('tl'),
+            date: today,
+            type: 'ink',
+            content: `잉크 교체: ${inkName || '미지정'}`,
+            createdAt: Date.now(),
+          };
+          return {
+            ...item,
+            fountainPen: {
+              ...item.fountainPen,
+              currentInkName: inkName,
+              inkColorTag,
+              inkedDate: today,
+            },
+            timeline: [entry, ...item.timeline],
+            updatedAt: Date.now(),
+          };
+        }),
+      }));
+      showToast('펜입 잉크가 업데이트되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const confirmSubscriptionPayment = useCallback(
+    (itemId: string) => {
+      const today = todayISO();
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) => {
+          if (item.id !== itemId || !item.subscription) return item;
+          const nextDate = advanceBillingDate(
+            item.subscription.nextBillingDate || today,
+            item.subscription.billingCycle,
+            item.subscription.customCycleDays
+          );
+          const entry: TimelineEntry = {
+            id: uid('tl'),
+            date: today,
+            type: 'check',
+            content: `정기 결제 확인 완료 (다음 결제일: ${nextDate.replace(/-/g, '.')})`,
+            createdAt: Date.now(),
+          };
+          return {
+            ...item,
+            subscription: {
+              ...item.subscription,
+              nextBillingDate: nextDate,
+            },
+            timeline: [entry, ...item.timeline],
+            updatedAt: Date.now(),
+          };
+        }),
+      }));
+      showToast('결제 확인 및 다음 결제일이 갱신되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const archiveItem = useCallback(
+    (itemId: string, archivedDate = todayISO(), note?: string) => {
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) => {
+          if (item.id !== itemId) return item;
+          const label =
+            item.ownershipType === 'subscription' ? '구독 해지 완료' : '졸업 처리';
+          const entry: TimelineEntry = {
+            id: uid('tl'),
+            date: archivedDate,
+            type: 'archive',
+            content: note ? `${label}: ${note}` : label,
+            createdAt: Date.now(),
+          };
+          return {
+            ...item,
+            status: 'archived',
+            archivedDate,
+            timeline: [entry, ...item.timeline],
+            updatedAt: Date.now(),
+          };
+        }),
+      }));
+      showToast('아카이브로 이동되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const reactivateItem = useCallback(
+    (itemId: string) => {
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === itemId
+            ? {
+                ...item,
+                status: 'active',
+                archivedDate: undefined,
+                updatedAt: Date.now(),
+              }
+            : item
+        ),
+      }));
+      showToast('다시 사용·구독 중으로 복구했습니다.');
+    },
+    [commit, showToast]
+  );
+
+  // Car Actions
+  const updateCarProfile = useCallback(
+    (patch: Partial<CarProfile>) => {
+      commit((prev) => ({
+        ...prev,
+        car: {
+          ...prev.car,
+          ...patch,
+          updatedAt: Date.now(),
+        },
+      }));
+      showToast('차량 정보가 업데이트되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const upsertConsumable = useCallback(
+    (c: CarConsumable) => {
+      commit((prev) => {
+        const exists = prev.consumables.some((x) => x.id === c.id);
+        const consumables = exists
+          ? prev.consumables.map((x) => (x.id === c.id ? c : x))
+          : [...prev.consumables, c];
+        return { ...prev, consumables };
+      });
+    },
+    [commit]
+  );
+
+  const deleteConsumable = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        consumables: prev.consumables.filter((c) => c.id !== id),
+      }));
+      showToast('소모품 항목이 삭제되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const replaceConsumableNow = useCallback(
+    (consumableId: string) => {
+      const today = todayISO();
+      commit((prev) => {
+        const target = prev.consumables.find((c) => c.id === consumableId);
+        if (!target) return prev;
+
+        const updatedConsumables = prev.consumables.map((c) =>
+          c.id === consumableId
+            ? {
+                ...c,
+                lastReplacedDate: today,
+                lastReplacedOdometer: prev.car.odometer,
+              }
+            : c
+        );
+
+        const autoMaint: MaintenanceLog = {
+          id: uid('maint'),
+          date: today,
+          shopName: '소모품 원터치 교체',
+          items: [target.name],
+          totalCost: 0,
+          odometer: prev.car.odometer,
+          memo: '소모품 카드에서 교체 완료 처리됨 (정비 이력에서 비용/정비소 수정 가능)',
+          createdAt: Date.now(),
+        };
+
+        return {
+          ...prev,
+          consumables: updatedConsumables,
+          maintenanceLogs: [autoMaint, ...prev.maintenanceLogs],
+        };
+      });
+      showToast('교체 완료 및 정비 이력에 자동 등록되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const upsertFuelLog = useCallback(
+    (log: FuelLog) => {
+      commit((prev) => {
+        const exists = prev.fuelLogs.some((f) => f.id === log.id);
+        const fuelLogs = exists
+          ? prev.fuelLogs.map((f) => (f.id === log.id ? log : f))
+          : [log, ...prev.fuelLogs];
+        const nextOdometer =
+          log.odometer > prev.car.odometer ? log.odometer : prev.car.odometer;
+        return {
+          ...prev,
+          fuelLogs,
+          car: {
+            ...prev.car,
+            odometer: nextOdometer,
+            updatedAt:
+              nextOdometer !== prev.car.odometer ? Date.now() : prev.car.updatedAt,
+          },
+        };
+      });
+      showToast('주유 기록이 저장되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const deleteFuelLog = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        fuelLogs: prev.fuelLogs.filter((f) => f.id !== id),
+      }));
+      showToast('주유 기록이 삭제되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const upsertMaintenanceLog = useCallback(
+    (log: MaintenanceLog, syncConsumableNames?: string[]) => {
+      commit((prev) => {
+        const exists = prev.maintenanceLogs.some((m) => m.id === log.id);
+        const maintenanceLogs = exists
+          ? prev.maintenanceLogs.map((m) => (m.id === log.id ? log : m))
+          : [log, ...prev.maintenanceLogs];
+
+        const nextOdometer =
+          log.odometer > prev.car.odometer ? log.odometer : prev.car.odometer;
+
+        let consumables = prev.consumables;
+        if (syncConsumableNames && syncConsumableNames.length > 0) {
+          consumables = prev.consumables.map((c) => {
+            if (!syncConsumableNames.includes(c.name)) return c;
+            // 더 최신 날짜 또는 주행거리일 때만 갱신
+            if (
+              log.date >= c.lastReplacedDate ||
+              log.odometer >= c.lastReplacedOdometer
+            ) {
+              return {
+                ...c,
+                lastReplacedDate: log.date,
+                lastReplacedOdometer: log.odometer,
+              };
+            }
+            return c;
+          });
+        }
+
+        return {
+          ...prev,
+          maintenanceLogs,
+          consumables,
+          car: {
+            ...prev.car,
+            odometer: nextOdometer,
+            updatedAt:
+              nextOdometer !== prev.car.odometer ? Date.now() : prev.car.updatedAt,
+          },
+        };
+      });
+      showToast('정비 이력이 저장되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const deleteMaintenanceLog = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        maintenanceLogs: prev.maintenanceLogs.filter((m) => m.id !== id),
+      }));
+      showToast('정비 이력이 삭제되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  // Settings & Backup
+  const updateSettings = useCallback(
+    (patch: Partial<AppSettings>) => {
+      if (patch.notificationsEnabled) {
+        void requestNotificationPermission();
+      }
+      commit((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          ...patch,
+        },
+      }));
+    },
+    [commit]
+  );
+
+  const addCategory = useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      commit((prev) => {
+        if (prev.settings.categories.includes(trimmed)) return prev;
+        return {
+          ...prev,
+          settings: {
+            ...prev.settings,
+            categories: [...prev.settings.categories, trimmed],
+          },
+        };
+      });
+      showToast(`카테고리 '${trimmed}' 추가됨`);
+    },
+    [commit, showToast]
+  );
+
+  const renameCategory = useCallback(
+    (oldName: string, newName: string) => {
+      const trimmed = newName.trim();
+      if (!trimmed || oldName === trimmed) return;
+      commit((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          categories: prev.settings.categories.map((c) =>
+            c === oldName ? trimmed : c
+          ),
+        },
+        items: prev.items.map((item) =>
+          item.category === oldName ? { ...item, category: trimmed } : item
+        ),
+      }));
+      showToast('카테고리 이름이 변경되었습니다.');
+    },
+    [commit, showToast]
+  );
+
+  const deleteCategory = useCallback(
+    (name: string) => {
+      commit((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          categories: prev.settings.categories.filter((c) => c !== name),
+        },
+      }));
+      showToast(`카테고리 '${name}' 삭제됨`);
+    },
+    [commit, showToast]
+  );
+
+  const loadSampleData = useCallback(() => {
+    const sample = createSampleData();
+    commit((prev) => ({
+      ...sample,
+      settings: {
+        ...sample.settings,
+        theme: prev.settings.theme,
+        notificationsEnabled: prev.settings.notificationsEnabled,
+      },
+    }));
+    showToast('샘플 데이터를 불러왔습니다.');
+  }, [commit, showToast]);
+
+  const resetAllData = useCallback(() => {
+    const empty = createEmptyData();
+    commit((prev) => ({
+      ...empty,
+      settings: {
+        ...empty.settings,
+        theme: prev.settings.theme,
+        notificationsEnabled: prev.settings.notificationsEnabled,
+      },
+    }));
+    showToast('모든 데이터를 초기화했습니다.');
+  }, [commit, showToast]);
+
+  const exportBackupJson = useCallback(() => {
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mylog-backup-${todayISO().replace(/-/g, '')}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('JSON 백업 파일을 내보냈습니다.');
+  }, [data, showToast]);
+
+  const importBackupJson = useCallback(
+    (jsonText: string): { ok: boolean; error?: string } => {
+      try {
+        const parsed = JSON.parse(jsonText) as Partial<MyLogData>;
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) {
+          return { ok: false, error: '올바른 마이로그 백업 JSON 형식이 아닙니다.' };
+        }
+        const base = createEmptyData();
+        const restored: MyLogData = {
+          ...base,
+          ...parsed,
+          car: { ...base.car, ...(parsed.car || {}) },
+          settings: {
+            ...base.settings,
+            ...(parsed.settings || {}),
+            categories:
+              parsed.settings?.categories && parsed.settings.categories.length > 0
+                ? parsed.settings.categories
+                : base.settings.categories,
+          },
+          items: parsed.items,
+          consumables: Array.isArray(parsed.consumables)
+            ? parsed.consumables
+            : base.consumables,
+          fuelLogs: Array.isArray(parsed.fuelLogs) ? parsed.fuelLogs : [],
+          maintenanceLogs: Array.isArray(parsed.maintenanceLogs)
+            ? parsed.maintenanceLogs
+            : [],
+          updatedAt: Date.now(),
+        };
+        commit(() => restored);
+        showToast('백업 데이터를 성공적으로 복원했습니다.');
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'JSON 파일을 파싱할 수 없습니다.' };
+      }
+    },
+    [commit, showToast]
+  );
+
+  return (
+    <AppContext.Provider
+      value={{
+        data,
+        syncStatus,
+        toast,
+        showToast,
+        upsertItem,
+        deleteItem,
+        addTimelineEntry,
+        deleteTimelineEntry,
+        markPenCleaned,
+        changePenInk,
+        confirmSubscriptionPayment,
+        archiveItem,
+        reactivateItem,
+        updateCarProfile,
+        upsertConsumable,
+        deleteConsumable,
+        replaceConsumableNow,
+        upsertFuelLog,
+        deleteFuelLog,
+        upsertMaintenanceLog,
+        deleteMaintenanceLog,
+        updateSettings,
+        addCategory,
+        renameCategory,
+        deleteCategory,
+        loadSampleData,
+        resetAllData,
+        exportBackupJson,
+        importBackupJson,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}
