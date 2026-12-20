@@ -3,6 +3,7 @@ import { addDaysISO, addMonthsISO, todayISO } from './format';
 
 export const DEFAULT_CATEGORIES = [
   '만년필',
+  '시계',
   '전자기기',
   '음향·문구',
   'OTT/콘텐츠',

@@ -80,6 +80,7 @@ interface AppContextValue {
   // Settings & Backup
   updateSettings: (patch: Partial<AppSettings>) => void;
   addCategory: (name: string) => void;
+  moveCategory: (name: string, delta: -1 | 1) => void;
   renameCategory: (oldName: string, newName: string) => void;
   deleteCategory: (name: string) => void;
   loadSampleData: () => void;
@@ -229,6 +230,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     const px = scale === 'sm' ? '14.5px' : scale === 'lg' ? '17.5px' : '16px';
     document.documentElement.style.fontSize = px;
   }, [data.settings.fontScale]);
+
+  // 기존 저장된 카테고리 순서 자동 정리 ('시계' 앞으로, '기타' 맨 마지막)
+  useEffect(() => {
+    const MIGRATION_KEY = 'mylog_cat_order_v1';
+    if (localStorage.getItem(MIGRATION_KEY)) return;
+    const cats = data.settings.categories;
+    if (!cats || cats.length === 0) return;
+
+    const hasClock = cats.includes('시계');
+    const hasEtc = cats.includes('기타');
+    const etcIdx = cats.indexOf('기타');
+    const clockIdx = cats.indexOf('시계');
+
+    const needsEtcFix = hasEtc && etcIdx !== cats.length - 1;
+    const needsClockFix = hasClock && clockIdx > 1;
+
+    if (needsEtcFix || needsClockFix) {
+      let next = cats.filter((c) => c !== '기타');
+      if (hasClock) {
+        next = next.filter((c) => c !== '시계');
+        const penIdx = next.indexOf('만년필');
+        const insertAt = penIdx >= 0 ? penIdx + 1 : 0;
+        next.splice(insertAt, 0, '시계');
+      }
+      if (hasEtc) {
+        next.push('기타');
+      }
+      localStorage.setItem(MIGRATION_KEY, '1');
+      commit((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          categories: next,
+        },
+      }));
+    } else {
+      localStorage.setItem(MIGRATION_KEY, '1');
+    }
+  }, [data.settings.categories, commit]);
 
   // 로컬 알림 동기화
   useEffect(() => {
@@ -654,17 +694,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!trimmed) return;
       commit((prev) => {
         if (prev.settings.categories.includes(trimmed)) return prev;
+        const cats = [...prev.settings.categories];
+        const etcIdx = cats.indexOf('기타');
+        if (etcIdx >= 0) {
+          cats.splice(etcIdx, 0, trimmed);
+        } else {
+          cats.push(trimmed);
+        }
         return {
           ...prev,
           settings: {
             ...prev.settings,
-            categories: [...prev.settings.categories, trimmed],
+            categories: cats,
           },
         };
       });
       showToast(`카테고리 '${trimmed}' 추가됨`);
     },
     [commit, showToast]
+  );
+
+  const moveCategory = useCallback(
+    (name: string, delta: -1 | 1) => {
+      commit((prev) => {
+        const cats = [...prev.settings.categories];
+        const idx = cats.indexOf(name);
+        const target = idx + delta;
+        if (idx < 0 || target < 0 || target >= cats.length) return prev;
+        [cats[idx], cats[target]] = [cats[target], cats[idx]];
+        return {
+          ...prev,
+          settings: {
+            ...prev.settings,
+            categories: cats,
+          },
+        };
+      });
+    },
+    [commit]
   );
 
   const renameCategory = useCallback(
@@ -815,6 +882,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         deleteMaintenanceLog,
         updateSettings,
         addCategory,
+        moveCategory,
         renameCategory,
         deleteCategory,
         loadSampleData,

@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import {
   Bell,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
   Database,
   Download,
@@ -34,6 +36,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
     logout,
     updateSettings,
     addCategory,
+    moveCategory,
     deleteCategory,
     exportBackupJson,
     importBackupJson,
@@ -319,12 +322,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               </h3>
             </div>
             <div className="flex flex-wrap gap-1.5 mb-3">
-              {data.settings.categories.map((cat) => (
+              {data.settings.categories.map((cat, idx) => (
                 <span
                   key={cat}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                 >
-                  {cat}
+                  {idx > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => moveCategory(cat, -1)}
+                      className="text-slate-400 hover:text-blue-500"
+                      aria-label={`${cat} 앞으로 이동`}
+                    >
+                      <ChevronLeft className="w-3 h-3" />
+                    </button>
+                  )}
+                  <span>{cat}</span>
+                  {idx < data.settings.categories.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={() => moveCategory(cat, 1)}
+                      className="text-slate-400 hover:text-blue-500"
+                      aria-label={`${cat} 뒤로 이동`}
+                    >
+                      <ChevronRight className="w-3 h-3" />
+                    </button>
+                  )}
                   {cat !== '기타' && (
                     <button
                       type="button"
