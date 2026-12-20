@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpDown, Plus, Sparkles } from 'lucide-react';
+import { ArrowUpDown, Plus } from 'lucide-react';
 import { MyLogItem, OwnershipType } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
@@ -27,7 +27,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
   externalOpenItemId,
   onClearExternalItem,
 }) => {
-  const { data, loadSampleData } = useApp();
+  const { data } = useApp();
 
   const [typeFilter, setTypeFilter] = useState<'all' | OwnershipType>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('전체');
@@ -113,26 +113,6 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
           새 항목 등록
         </button>
       </div>
-
-      {/* First-run sample CTA */}
-      {data.items.length === 0 && (
-        <div className="bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-bold">마이로그를 바로 체험해 보세요</p>
-            <p className="text-xs text-blue-100 mt-0.5">
-              만년필·구독·차계부 샘플 데이터를 불러오고 언제든 초기화할 수 있어요.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={loadSampleData}
-            className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white text-blue-700 text-xs font-bold active:scale-95 transition"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            샘플 채우기
-          </button>
-        </div>
-      )}
 
       {/* Sticky Top Filter & Category Bar */}
       <div className="sticky top-[calc(56px+max(env(safe-area-inset-top,0px),12px))] md:top-0 z-20 -mx-4 px-4 md:-mx-8 md:px-8 pt-1.5 pb-2.5 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/70 space-y-2.5">

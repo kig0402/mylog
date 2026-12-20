@@ -9,9 +9,7 @@ import {
   Moon,
   Plus,
   RefreshCw,
-  RotateCcw,
   Smartphone,
-  Sparkles,
   Sun,
   Tag,
   Upload,
@@ -37,8 +35,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
     updateSettings,
     addCategory,
     deleteCategory,
-    loadSampleData,
-    resetAllData,
     exportBackupJson,
     importBackupJson,
     showToast,
@@ -46,7 +42,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newCategory, setNewCategory] = useState('');
-  const [confirmAction, setConfirmAction] = useState<'sample' | 'reset' | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
@@ -394,63 +389,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                 className="hidden"
               />
             </div>
-          </section>
-
-          {/* 샘플 데이터 / 초기화 */}
-          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
-            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
-              체험용 샘플 데이터 · 초기화
-            </h3>
-            {confirmAction ? (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
-                <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
-                  {confirmAction === 'sample'
-                    ? '현재 데이터를 샘플 데이터로 덮어쓸까요?'
-                    : '모든 보관함·차계부 데이터를 삭제하고 초기화할까요?'}
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (confirmAction === 'sample') loadSampleData();
-                      else resetAllData();
-                      setConfirmAction(null);
-                    }}
-                    className={`flex-1 py-2 rounded-lg text-xs font-semibold text-white ${
-                      confirmAction === 'reset' ? 'bg-rose-600' : 'bg-blue-600'
-                    }`}
-                  >
-                    확인
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmAction(null)}
-                    className="flex-1 py-2 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-                  >
-                    취소
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmAction('sample')}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold active:scale-95 transition"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  샘플 불러오기
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmAction('reset')}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold active:scale-95 transition"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  전체 초기화
-                </button>
-              </div>
-            )}
           </section>
 
           {/* 앱 업데이트 및 새로고침 */}
