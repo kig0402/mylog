@@ -141,8 +141,19 @@ export const StatsTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      {/* Desktop Header */}
+      <div className="hidden md:block pb-1">
+        <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+          통계 리포트
+        </h2>
+        <p className="text-xs text-slate-400 mt-0.5">
+          소유 자산 · 구독 고정비 · 차량 유지비를 분리하여 분석합니다
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {/* BLOCK 1: 나의 소유 자산 (실물 · 무형) */}
-      <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-4">
+      <section className="lg:col-span-2 bg-white dark:bg-card-dark rounded-2xl p-4 md:p-5 border border-slate-200/70 dark:border-slate-800 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white">
             <Package className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -419,6 +430,7 @@ export const StatsTab: React.FC = () => {
           )}
         </div>
       </section>
+      </div>
     </div>
   );
 };

@@ -59,7 +59,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onOpenSettings }) => 
   };
 
   return (
-    <header className="sticky top-0 z-30 safe-top bg-surface-light/85 dark:bg-surface-dark/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
+    <header className="md:hidden sticky top-0 z-30 safe-top bg-surface-light/85 dark:bg-surface-dark/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
       <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
         <div className="flex items-baseline gap-2">
           <span className="text-[19px] font-bold tracking-tight text-slate-900 dark:text-white">

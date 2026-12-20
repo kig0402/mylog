@@ -100,8 +100,19 @@ export const CareTab: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      {/* Desktop Header */}
+      <div className="hidden md:block pb-1">
+        <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+          케어 · 알림
+        </h2>
+        <p className="text-xs text-slate-400 mt-0.5">
+          도래한 관리 항목과 전체 활동 타임라인을 한눈에 확인하세요
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* 1. 상단 통합 케어 알림 보드 */}
-      <section className="space-y-2.5">
+      <section className="space-y-2.5 lg:col-span-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white">
             <BellRing className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -188,7 +199,7 @@ export const CareTab: React.FC = () => {
       </section>
 
       {/* 2. 하단 통합 활동 타임라인 */}
-      <section className="space-y-3">
+      <section className="space-y-3 lg:col-span-7">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white">
             <History className="w-4 h-4 text-slate-500" />
@@ -265,6 +276,7 @@ export const CareTab: React.FC = () => {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 };

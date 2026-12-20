@@ -21,7 +21,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   careAlertCount,
 }) => {
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/90 dark:bg-card-dark/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800">
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/90 dark:bg-card-dark/90 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800">
       <div className="max-w-lg mx-auto grid grid-cols-4 h-[60px] pt-1.5 pb-1 px-2">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;

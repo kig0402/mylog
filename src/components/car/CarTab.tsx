@@ -89,6 +89,30 @@ export const CarTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      {/* Desktop Header Row */}
+      <div className="hidden md:flex items-center justify-between pb-1">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            차계부
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            소모품 교체 주기 · 주유 연비 · 정비소 방문 이력
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openFab}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition active:scale-95"
+        >
+          <Plus className="w-4 h-4" />
+          {subTab === 'consumables'
+            ? '소모품 추가'
+            : subTab === 'fuel'
+              ? '주유 기록 추가'
+              : '정비 이력 등록'}
+        </button>
+      </div>
+
       {/* Top My Car Status Card */}
       <div className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         {editingCar ? (
@@ -200,7 +224,7 @@ export const CarTab: React.FC = () => {
 
       {/* 1. 소모품 관리 */}
       {subTab === 'consumables' && (
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
           {sortedConsumables.map(({ c, status }) => {
             const barWidth = Math.min(100, Math.max(2, status.percent));
             const barColor =
@@ -296,9 +320,9 @@ export const CarTab: React.FC = () => {
 
       {/* 2. 주유 기록 */}
       {subTab === 'fuel' && (
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
           {sortedFuelLogs.length === 0 ? (
-            <div className="bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
+            <div className="md:col-span-2 bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 주유 기록이 없습니다
               </p>
@@ -360,9 +384,9 @@ export const CarTab: React.FC = () => {
 
       {/* 3. 정비소 방문 이력 */}
       {subTab === 'maintenance' && (
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
           {sortedMaintLogs.length === 0 ? (
-            <div className="bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
+            <div className="md:col-span-2 bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 정비 이력이 없습니다
               </p>
@@ -417,11 +441,11 @@ export const CarTab: React.FC = () => {
         </div>
       )}
 
-      {/* Floating Action Button */}
+      {/* Floating Action Button (Mobile only) */}
       <button
         type="button"
         onClick={openFab}
-        className="fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-20 w-[54px] h-[54px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center active:scale-95 transition"
+        className="md:hidden fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-20 w-[54px] h-[54px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center active:scale-95 transition"
         aria-label="차계부 항목 추가"
       >
         <Plus className="w-6 h-6" />

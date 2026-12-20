@@ -75,7 +75,30 @@ export const InventoryTab: React.FC = () => {
   const archivedCount = data.items.length - activeCount;
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3.5 md:space-y-4">
+      {/* Desktop Header Row */}
+      <div className="hidden md:flex items-center justify-between pb-1">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            보관함
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            실물 애장품 · 정기 구독 · 무형 디지털 자산 관리
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditingItem(null);
+            setFormOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition active:scale-95"
+        >
+          <Plus className="w-4 h-4" />
+          새 항목 등록
+        </button>
+      </div>
+
       {/* First-run sample CTA */}
       {data.items.length === 0 && (
         <div className="bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
@@ -193,7 +216,7 @@ export const InventoryTab: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
           {filteredItems.map((item) => (
             <ItemCard
               key={item.id}
@@ -204,14 +227,14 @@ export const InventoryTab: React.FC = () => {
         </div>
       )}
 
-      {/* Floating Action Button */}
+      {/* Floating Action Button (Mobile only) */}
       <button
         type="button"
         onClick={() => {
           setEditingItem(null);
           setFormOpen(true);
         }}
-        className="fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-20 w-[54px] h-[54px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center active:scale-95 transition"
+        className="md:hidden fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-20 w-[54px] h-[54px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center active:scale-95 transition"
         aria-label="새 항목 등록"
       >
         <Plus className="w-6 h-6" />
