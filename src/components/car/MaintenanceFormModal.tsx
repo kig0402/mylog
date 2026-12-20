@@ -3,6 +3,7 @@ import { Trash2, X } from 'lucide-react';
 import { MaintenanceLog } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { todayISO, uid } from '../../utils/format';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface MaintenanceFormModalProps {
   open: boolean;
@@ -38,6 +39,7 @@ export const MaintenanceFormModal: React.FC<MaintenanceFormModalProps> = ({
   );
   const [memo, setMemo] = useState(initial?.memo ?? '');
   const [syncConsumables, setSyncConsumables] = useState(!initial);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!open) return null;
 
@@ -223,10 +225,7 @@ export const MaintenanceFormModal: React.FC<MaintenanceFormModalProps> = ({
             {initial && (
               <button
                 type="button"
-                onClick={() => {
-                  deleteMaintenanceLog(initial.id);
-                  onClose();
-                }}
+                onClick={() => setConfirmDelete(true)}
                 className="px-4 py-3.5 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1"
               >
                 <Trash2 className="w-4 h-4" />
@@ -242,6 +241,20 @@ export const MaintenanceFormModal: React.FC<MaintenanceFormModalProps> = ({
           </div>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="삭제하시겠습니까?"
+        message={`'${initial?.shopName ?? '정비소'}' 정비 이력을 삭제합니다.\n삭제된 데이터는 복구할 수 없습니다.`}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          if (initial) {
+            deleteMaintenanceLog(initial.id);
+            onClose();
+          }
+        }}
+      />
     </div>
   );
 };

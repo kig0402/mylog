@@ -20,6 +20,7 @@ import {
 import { FontScale, ThemeMode } from '../types';
 import { useApp } from '../context/AppContext';
 import { getFirebaseProjectId } from '../services/firebase';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface SettingsModalProps {
   open: boolean;
@@ -49,6 +50,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -357,7 +359,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                   {cat !== '기타' && (
                     <button
                       type="button"
-                      onClick={() => deleteCategory(cat)}
+                      onClick={() => setPendingDeleteCategory(cat)}
                       className="text-slate-400 hover:text-rose-500 ml-0.5"
                       aria-label={`${cat} 삭제`}
                     >
@@ -454,6 +456,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
           </p>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingDeleteCategory !== null}
+        title="삭제하시겠습니까?"
+        message={`'${pendingDeleteCategory ?? ''}' 카테고리를 삭제합니다.`}
+        onCancel={() => setPendingDeleteCategory(null)}
+        onConfirm={() => {
+          if (pendingDeleteCategory) {
+            deleteCategory(pendingDeleteCategory);
+          }
+          setPendingDeleteCategory(null);
+        }}
+      />
     </div>
   );
 };

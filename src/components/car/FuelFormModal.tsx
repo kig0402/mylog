@@ -3,6 +3,7 @@ import { Trash2, X } from 'lucide-react';
 import { FuelLog } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { todayISO, uid } from '../../utils/format';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface FuelFormModalProps {
   open: boolean;
@@ -29,6 +30,7 @@ export const FuelFormModal: React.FC<FuelFormModalProps> = ({
     String(initial?.odometer ?? data.car.odometer)
   );
   const [memo, setMemo] = useState(initial?.memo ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!open) return null;
 
@@ -182,10 +184,7 @@ export const FuelFormModal: React.FC<FuelFormModalProps> = ({
             {initial && (
               <button
                 type="button"
-                onClick={() => {
-                  deleteFuelLog(initial.id);
-                  onClose();
-                }}
+                onClick={() => setConfirmDelete(true)}
                 className="px-4 py-3.5 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1"
               >
                 <Trash2 className="w-4 h-4" />
@@ -201,6 +200,20 @@ export const FuelFormModal: React.FC<FuelFormModalProps> = ({
           </div>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="삭제하시겠습니까?"
+        message={`'${initial?.stationName ?? '주유소'}' 주유 기록을 삭제합니다.\n삭제된 데이터는 복구할 수 없습니다.`}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          if (initial) {
+            deleteFuelLog(initial.id);
+            onClose();
+          }
+        }}
+      />
     </div>
   );
 };

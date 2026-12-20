@@ -27,6 +27,7 @@ import {
 } from '../../utils/format';
 import { INK_COLOR_PRESETS } from '../../utils/sampleData';
 import { BadgeDisplay } from '../BadgeDisplay';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 interface ItemDetailModalProps {
   item: MyLogItem | null;
@@ -71,7 +72,11 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
   const [showArchivePrompt, setShowArchivePrompt] = useState(false);
   const [archiveNote, setArchiveNote] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<
+    | { kind: 'item' }
+    | { kind: 'timeline'; entryId: string; content: string }
+    | null
+  >(null);
 
   useEffect(() => {
     if (!item) return;
@@ -591,7 +596,13 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => deleteTimelineEntry(item.id, tl.id)}
+                      onClick={() =>
+                        setPendingDelete({
+                          kind: 'timeline',
+                          entryId: tl.id,
+                          content: tl.content,
+                        })
+                      }
                       className="text-slate-300 hover:text-rose-500 p-1 shrink-0"
                       aria-label="이력 삭제"
                     >
@@ -658,32 +669,41 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   </button>
                 )}
 
-                {confirmDelete ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      deleteItem(item.id);
-                      onClose();
-                    }}
-                    className="px-4 py-3 rounded-2xl bg-rose-600 text-white text-xs font-semibold"
-                  >
-                    삭제 확인
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(true)}
-                    className="px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    삭제
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete({ kind: 'item' })}
+                  className="px-4 py-3 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  삭제
+                </button>
               </div>
             )}
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="삭제하시겠습니까?"
+        message={
+          pendingDelete?.kind === 'timeline'
+            ? `'${pendingDelete.content}' 이력을 삭제합니다.\n삭제된 기록은 복구할 수 없습니다.`
+            : `'${item.name}' 항목과 모든 타임라인 기록을 삭제합니다.\n삭제된 데이터는 복구할 수 없습니다.`
+        }
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          if (pendingDelete.kind === 'timeline') {
+            deleteTimelineEntry(item.id, pendingDelete.entryId);
+            setPendingDelete(null);
+          } else {
+            setPendingDelete(null);
+            deleteItem(item.id);
+            onClose();
+          }
+        }}
+      />
     </div>
   );
 };
