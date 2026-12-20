@@ -49,6 +49,14 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Apply custom ML Android launcher icons
+        run: |
+          RES_DIR="android/app/src/main/res"
+          rm -f "$RES_DIR"/drawable*/ic_launcher_foreground.xml
+          rm -f "$RES_DIR"/drawable*/ic_launcher_background.xml
+          rm -f "$RES_DIR"/values/ic_launcher_background.xml
+          cp -r assets/android-icons/* "$RES_DIR"/
+
       - name: Configure Android permissions and versionCode
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -81,7 +89,7 @@ jobs:
           tag_name: latest
           name: MyLog 최신 APK
           body: |
-            갤럭시 S25 / 안드로이드용 최신 마이로그(MyLog) APK입니다. (고정 서명키 · 덮어쓰기 업데이트 지원)
+            갤럭시 S25 / 안드로이드용 최신 마이로그(MyLog) APK입니다. (고정 서명키 · 덮어쓰기 업데이트 지원 · ML 앱 아이콘)
             아래 `mylog-latest.apk`를 누르면 압축 해제 없이 바로 설치·업데이트할 수 있습니다.
           files: mylog-latest.apk
           make_latest: true
