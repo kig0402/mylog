@@ -1,7 +1,7 @@
 import { doc, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
 import { MyLogData, SyncStatus } from '../types';
 import { createEmptyData } from '../utils/sampleData';
-import { getFirestoreDb, getSyncDocId, isFirebaseConfigured } from './firebase';
+import { getFirestoreDb, isFirebaseConfigured } from './firebase';
 
 const LOCAL_STORAGE_KEY = 'mylog_data_v1';
 
@@ -62,18 +62,25 @@ export function saveLocalData(data: MyLogData): void {
   }
 }
 
-export async function saveData(data: MyLogData): Promise<void> {
+function getUserStateDocRef(uid: string) {
+  const db = getFirestoreDb();
+  if (!db) return null;
+  // 기존 앱(harutodo, lifestamp 등)과 동일한 haru_users/{uid} 하위 경로 사용
+  return doc(db, 'haru_users', uid, 'mylog', 'state');
+}
+
+export async function saveData(data: MyLogData, uid?: string | null): Promise<void> {
   const stamped: MyLogData = {
     ...data,
     updatedAt: Date.now(),
   };
   saveLocalData(stamped);
 
-  const db = getFirestoreDb();
-  if (!db) return;
+  if (!uid) return;
+  const ref = getUserStateDocRef(uid);
+  if (!ref) return;
 
   try {
-    const ref = doc(db, 'mylog_workspaces', getSyncDocId());
     await setDoc(ref, stripUndefined(stamped), { merge: false });
   } catch (err) {
     console.warn('[MyLog] Firestore 저장 대기/오류 (오프라인 큐 보관됨):', err);
@@ -81,22 +88,23 @@ export async function saveData(data: MyLogData): Promise<void> {
 }
 
 export function subscribeRemoteData(
+  uid: string | null,
   onData: (remote: MyLogData) => void,
-  onStatus: (status: SyncStatus) => void
+  onStatus: (status: SyncStatus) => void,
+  onEmptyRemote?: () => void
 ): Unsubscribe | null {
-  if (!isFirebaseConfigured()) {
+  if (!isFirebaseConfigured() || !uid) {
     onStatus('local');
     return null;
   }
 
-  const db = getFirestoreDb();
-  if (!db) {
+  const ref = getUserStateDocRef(uid);
+  if (!ref) {
     onStatus('error');
     return null;
   }
 
   onStatus('connecting');
-  const ref = doc(db, 'mylog_workspaces', getSyncDocId());
 
   return onSnapshot(
     ref,
@@ -114,6 +122,9 @@ export function subscribeRemoteData(
           saveLocalData(remote);
           onData(remote);
         }
+      } else if (!snapshot.metadata.fromCache && onEmptyRemote) {
+        // 클라우드에 아직 mylog 문서가 없으면 현재 로컬 데이터를 초기 업로드
+        onEmptyRemote();
       }
     },
     (err) => {

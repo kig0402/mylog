@@ -4,6 +4,8 @@ import {
   Cloud,
   Database,
   Download,
+  LogIn,
+  LogOut,
   Moon,
   Plus,
   RotateCcw,
@@ -16,7 +18,7 @@ import {
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 import { useApp } from '../context/AppContext';
-import { getFirebaseProjectId, getSyncDocId, isFirebaseConfigured } from '../services/firebase';
+import { getFirebaseProjectId } from '../services/firebase';
 
 interface SettingsModalProps {
   open: boolean;
@@ -27,6 +29,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   const {
     data,
     syncStatus,
+    user,
+    login,
+    register,
+    logout,
     updateSettings,
     addCategory,
     deleteCategory,
@@ -40,8 +46,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newCategory, setNewCategory] = useState('');
   const [confirmAction, setConfirmAction] = useState<'sample' | 'reset' | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   if (!open) return null;
+
+  const handleAuth = async (mode: 'login' | 'register') => {
+    if (!email.trim() || !password) {
+      setAuthError('이메일과 비밀번호를 입력해 주세요.');
+      return;
+    }
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      if (mode === 'login') {
+        await login(email, password);
+      } else {
+        await register(email, password);
+      }
+      setPassword('');
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : '인증 처리 중 오류가 발생했습니다.';
+      setAuthError(msg);
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -69,8 +102,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
     { id: 'light', label: '주간', icon: Sun },
     { id: 'dark', label: '다크', icon: Moon },
   ];
-
-  const fbConfigured = isFirebaseConfigured();
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -153,39 +184,83 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
             </div>
           </section>
 
-          {/* Firebase 동기화 상태 */}
-          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
-            <div className="flex items-center gap-2 mb-2">
-              <Cloud className="w-4 h-4 text-blue-500" />
-              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                데이터 동기화 상태
-              </h3>
+          {/* Firebase 동기화 (기존 하루투두 계정 통합) */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Cloud className="w-4 h-4 text-blue-500" />
+                <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Firebase 클라우드 동기화 ({getFirebaseProjectId()})
+                </h3>
+              </div>
+              {user && (
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  {syncStatus === 'offline' ? '오프라인 대기' : '동기화 중'}
+                </span>
+              )}
             </div>
-            {fbConfigured ? (
-              <div className="text-xs space-y-1 text-slate-600 dark:text-slate-300">
-                <p>
-                  상태:{' '}
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    Firebase Firestore 연결 ({syncStatus})
-                  </span>
-                </p>
-                <p>프로젝트 ID: <code className="font-mono">{getFirebaseProjectId()}</code></p>
-                <p>동기화 문서: <code className="font-mono">mylog_workspaces/{getSyncDocId()}</code></p>
-                <p className="text-[11px] text-slate-400 pt-1">
-                  오프라인 지속성이 활성화되어 네트워크가 끊겨도 즉시 저장 후 자동 동기화됩니다.
-                </p>
+
+            {user ? (
+              <div className="space-y-2.5 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 space-y-1">
+                  <p className="font-semibold text-slate-800 dark:text-slate-100">
+                    {user.email}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    하루투두·라이프스탬프·드라이브로그와 동일한 Firebase 프로젝트의{' '}
+                    <code className="font-mono">haru_users/&#123;uid&#125;/mylog</code>에 안전하게 실시간 동기화됩니다.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  로그아웃
+                </button>
               </div>
             ) : (
-              <div className="text-xs space-y-1 text-slate-600 dark:text-slate-300">
-                <p>
-                  상태:{' '}
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    로컬 저장소 모드 (LocalStorage 폴백)
-                  </span>
+              <div className="space-y-2.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  기존 앱(하루투두·라이프스탬프 등)에서 쓰시던 이메일·비밀번호로 로그인하면 만료 걱정 없이 실시간 클라우드 동기화와 오프라인 캐시가 활성화됩니다.
                 </p>
-                <p className="text-[11px] text-slate-400">
-                  <code className="font-mono">.env</code>에 Firebase 환경변수를 설정하면 실시간 클라우드 동기화와 오프라인 캐시가 자동으로 활성화됩니다.
-                </p>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="이메일"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
+                />
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="비밀번호"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
+                />
+                {authError && (
+                  <p className="text-[11px] text-rose-500 font-medium">{authError}</p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleAuth('login')}
+                    className="py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    로그인
+                  </button>
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleAuth('register')}
+                    className="py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold disabled:opacity-50"
+                  >
+                    계정 만들기
+                  </button>
+                </div>
               </div>
             )}
           </section>

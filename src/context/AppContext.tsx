@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { User } from 'firebase/auth';
 import {
   AppSettings,
   CarConsumable,
@@ -19,6 +20,12 @@ import {
   SyncStatus,
   TimelineEntry,
 } from '../types';
+import {
+  loginWithEmail,
+  logoutFirebase,
+  registerWithEmail,
+  subscribeAuth,
+} from '../services/firebase';
 import {
   loadLocalData,
   saveData,
@@ -38,6 +45,11 @@ import {
 interface AppContextValue {
   data: MyLogData;
   syncStatus: SyncStatus;
+  user: User | null;
+  authLoading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
   toast: string | null;
   showToast: (msg: string) => void;
 
@@ -83,9 +95,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [data, setData] = useState<MyLogData>(() => loadLocalData());
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const lastLocalWriteRef = useRef<number>(0);
+  const userRef = useRef<User | null>(null);
+  const dataRef = useRef<MyLogData>(data);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -104,28 +128,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: Date.now(),
       };
       lastLocalWriteRef.current = next.updatedAt;
-      void saveData(next);
+      void saveData(next, userRef.current?.uid ?? null);
       return next;
     });
   }, []);
 
-  // Firestore 실시간 구독
+  // Firebase Auth 상태 구독 (기존 하루투두 계정 공유)
   useEffect(() => {
+    const unsub = subscribeAuth((u) => {
+      setUser(u);
+      setAuthLoading(false);
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, []);
+
+  // 로그인된 사용자의 haru_users/{uid}/mylog/state 실시간 구독
+  useEffect(() => {
+    const uid = user?.uid ?? null;
     const unsub = subscribeRemoteData(
+      uid,
       (remote) => {
-        // 방금 로컬에서 쓴 내용보다 오래된 원격 스냅샷은 무시
         if (remote.updatedAt && remote.updatedAt >= lastLocalWriteRef.current) {
           setData(remote);
         }
       },
-      (status) => setSyncStatus(status)
+      (status) => setSyncStatus(status),
+      () => {
+        if (uid) {
+          void saveData(dataRef.current, uid);
+        }
+      }
     );
 
     const handleOnline = () => {
-      if (syncStatus === 'offline') setSyncStatus('synced');
+      if (uid) setSyncStatus('synced');
     };
     const handleOffline = () => {
-      if (syncStatus === 'synced') setSyncStatus('offline');
+      if (uid) setSyncStatus('offline');
     };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -135,7 +176,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [user?.uid]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      await loginWithEmail(email, password);
+      showToast('Firebase 계정에 로그인되었습니다.');
+    },
+    [showToast]
+  );
+
+  const register = useCallback(
+    async (email: string, password: string) => {
+      await registerWithEmail(email, password);
+      showToast('Firebase 계정이 생성되었습니다.');
+    },
+    [showToast]
+  );
+
+  const logout = useCallback(async () => {
+    await logoutFirebase();
+    setSyncStatus('local');
+    showToast('로그아웃되었습니다. (로컬 저장 모드)');
+  }, [showToast]);
 
   // 테마(시스템 / 주간 / 다크) 적용
   useEffect(() => {
@@ -706,6 +769,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       value={{
         data,
         syncStatus,
+        user,
+        authLoading,
+        login,
+        register,
+        logout,
         toast,
         showToast,
         upsertItem,
