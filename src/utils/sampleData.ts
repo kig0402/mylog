@@ -22,7 +22,8 @@ export const BADGE_COLORS = [
 ];
 
 export const BADGE_EMOJIS = [
-  '🖋️', '📱', '💻', '🎧', '⌚', '📷', '⌨️', '📓',
+  'icon:watch', 'icon:ereader', 'icon:diary',
+  '🖋️', '📱', '💻', '🎧', '⌚', '📖', '📔', '📒', '📷', '⌨️', '📓',
   '🎬', '🎵', '🤖', '☁️', '📚', '🎮', '☕', '🎒',
   '🔑', '🚗', '💡', '✨',
 ];

@@ -18,7 +18,7 @@ import {
   BADGE_EMOJIS,
   INK_COLOR_PRESETS,
 } from '../../utils/sampleData';
-import { BadgeDisplay } from '../BadgeDisplay';
+import { BadgeDisplay, BadgeIconGlyph } from '../BadgeDisplay';
 
 interface ItemFormModalProps {
   open: boolean;
@@ -355,21 +355,33 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     />
                   ))}
                 </div>
-                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                  {BADGE_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => setBadgeEmoji(em)}
-                      className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center text-base transition ${
-                        badgeEmoji === em
-                          ? 'bg-blue-600/15 ring-2 ring-blue-500'
-                          : 'bg-slate-100 dark:bg-slate-800'
-                      }`}
-                    >
-                      {em}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {BADGE_EMOJIS.map((em) => {
+                    const label =
+                      em === 'icon:watch'
+                        ? '손목시계'
+                        : em === 'icon:ereader'
+                          ? '이북리더기'
+                          : em === 'icon:diary'
+                            ? '다이어리'
+                            : em;
+                    return (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => setBadgeEmoji(em)}
+                        title={label}
+                        aria-label={label}
+                        className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-base transition ${
+                          badgeEmoji === em
+                            ? 'bg-blue-600/15 text-blue-600 dark:text-blue-400 ring-2 ring-blue-500'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        <BadgeIconGlyph value={em} className="w-5 h-5" />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
