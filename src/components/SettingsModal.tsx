@@ -8,6 +8,7 @@ import {
   LogOut,
   Moon,
   Plus,
+  RefreshCw,
   RotateCcw,
   Smartphone,
   Sparkles,
@@ -95,6 +96,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
     if (!newCategory.trim()) return;
     addCategory(newCategory.trim());
     setNewCategory('');
+  };
+
+  const handleAppRefresh = async () => {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update()));
+      }
+    } catch {
+      // ignore cache errors
+    }
+    window.location.reload();
   };
 
   const themes: { id: ThemeMode; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -434,6 +451,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                 </button>
               </div>
             )}
+          </section>
+
+          {/* 앱 업데이트 및 새로고침 */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-2.5">
+            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              앱 업데이트 · 새로고침
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href="https://github.com/kig0402/mylog/releases/latest/download/mylog-latest.apk"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-95 transition"
+              >
+                <Download className="w-4 h-4 shrink-0" />
+                최신 APK 받기
+              </a>
+              <button
+                type="button"
+                onClick={() => void handleAppRefresh()}
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 active:scale-95 transition"
+              >
+                <RefreshCw className="w-4 h-4 shrink-0" />
+                앱 새로고침
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              안드로이드는 최신 APK를 바로 받아 덮어쓰기 설치하고, 맥북·PC 크롬 앱은 새로고침으로 최신 버전을 반영할 수 있습니다.
+            </p>
           </section>
 
           <p className="text-center text-[11px] text-slate-400 pb-2">
