@@ -1,49 +1,17 @@
-import React, { useMemo, useState } from 'react';
-import { Award, Car, CreditCard, Package, TrendingDown } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Award, CreditCard, Package, TrendingDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
   formatKRW,
-  formatNumber,
   getItemDailyCost,
   getItemUsageDays,
   getSubscriptionAnnualCost,
   getSubscriptionMonthlyCost,
-  todayISO,
 } from '../../utils/format';
-
-type CarPeriod = 'month' | 'year' | 'all';
-
-function formatCompactKRW(amount: number): string {
-  if (amount <= 0) return '';
-  if (amount >= 100000000) {
-    return `${(amount / 100000000).toFixed(1)}억`;
-  }
-  if (amount >= 10000) {
-    const man = amount / 10000;
-    return `${man >= 10 || Number.isInteger(man) ? Math.round(man) : man.toFixed(1)}만`;
-  }
-  return formatNumber(amount);
-}
-
-function formatBarValue(amount: number, period: CarPeriod): string {
-  if (amount <= 0) return '';
-  if (period === 'year') {
-    const man = Math.round((amount / 10000) * 10) / 10;
-    return String(man);
-  }
-  if (period === 'all') {
-    return Math.round(amount / 10000).toLocaleString('ko-KR');
-  }
-  return formatCompactKRW(amount);
-}
+import { CarStatsBlock } from './CarStatsBlock';
 
 export const StatsTab: React.FC = () => {
   const { data } = useApp();
-  const [carPeriod, setCarPeriod] = useState<CarPeriod>('year');
-
-  const today = todayISO();
-  const thisMonthPrefix = today.slice(0, 7); // YYYY-MM
-  const thisYearPrefix = today.slice(0, 4); // YYYY
 
   // 1. 소유 자산 (실물 · 무형)
   const assetStats = useMemo(() => {
@@ -129,87 +97,6 @@ export const StatsTab: React.FC = () => {
       byCategory,
     };
   }, [data.items]);
-
-  // 3. 차량 유지비 & 기간별 지출 그래프
-  const carStats = useMemo(() => {
-    const matchPeriod = (dateISO: string) => {
-      if (carPeriod === 'month') return dateISO.startsWith(thisMonthPrefix);
-      if (carPeriod === 'year') return dateISO.startsWith(thisYearPrefix);
-      return true;
-    };
-
-    const filteredFuel = data.fuelLogs.filter((f) => matchPeriod(f.date));
-    const filteredMaint = data.maintenanceLogs.filter((m) => matchPeriod(m.date));
-
-    const fuelCost = filteredFuel.reduce((acc, f) => acc + f.totalCost, 0);
-    const maintCost = filteredMaint.reduce((acc, m) => acc + m.totalCost, 0);
-
-    let bars: { key: string; label: string; amount: number }[] = [];
-
-    if (carPeriod === 'month') {
-      // 이번 달: 날짜별 지출 금액
-      const dayMap = new Map<string, number>();
-      for (const f of filteredFuel) {
-        if (!f.date) continue;
-        dayMap.set(f.date, (dayMap.get(f.date) || 0) + f.totalCost);
-      }
-      for (const m of filteredMaint) {
-        if (!m.date) continue;
-        dayMap.set(m.date, (dayMap.get(m.date) || 0) + m.totalCost);
-      }
-      bars = Array.from(dayMap.entries())
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([date, amount]) => ({
-          key: date,
-          label: `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`,
-          amount,
-        }));
-    } else if (carPeriod === 'year') {
-      // 월간: 올해 1월~12월 지출 금액 막대그래프
-      const monthTotals = Array.from({ length: 12 }, () => 0);
-      for (const f of filteredFuel) {
-        const m = Number((f.date || '').slice(5, 7));
-        if (m >= 1 && m <= 12) monthTotals[m - 1] += f.totalCost;
-      }
-      for (const mLog of filteredMaint) {
-        const m = Number((mLog.date || '').slice(5, 7));
-        if (m >= 1 && m <= 12) monthTotals[m - 1] += mLog.totalCost;
-      }
-      bars = monthTotals.map((amount, idx) => ({
-        key: `${thisYearPrefix}-${idx + 1}`,
-        label: `${idx + 1}`,
-        amount,
-      }));
-    } else {
-      // 전체: 연도별 지출 금액 막대그래프 (2025년, 2026년 등)
-      const yearMap = new Map<string, number>();
-      for (const f of filteredFuel) {
-        const y = (f.date || '').slice(0, 4);
-        if (y) yearMap.set(y, (yearMap.get(y) || 0) + f.totalCost);
-      }
-      for (const m of filteredMaint) {
-        const y = (m.date || '').slice(0, 4);
-        if (y) yearMap.set(y, (yearMap.get(y) || 0) + m.totalCost);
-      }
-      bars = Array.from(yearMap.entries())
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([year, amount]) => ({
-          key: year,
-          label: `${year}년`,
-          amount,
-        }));
-    }
-
-    const maxAmount = bars.reduce((mx, b) => Math.max(mx, b.amount), 0);
-
-    return {
-      fuelCost,
-      maintCost,
-      totalCarCost: fuelCost + maintCost,
-      bars,
-      maxAmount,
-    };
-  }, [data.fuelLogs, data.maintenanceLogs, carPeriod, thisMonthPrefix, thisYearPrefix]);
 
   return (
     <div className="space-y-4">
@@ -406,118 +293,11 @@ export const StatsTab: React.FC = () => {
         )}
       </section>
 
-      {/* BLOCK 3: 나의 차량 유지비 */}
-      <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white min-w-0 truncate">
-            <Car className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="truncate">나의 차량 유지비</span>
-          </h2>
-          <div className="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0">
-            {(
-              [
-                { id: 'month', label: '이번 달' },
-                { id: 'year', label: '월간' },
-                { id: 'all', label: '연간' },
-              ] as const
-            ).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setCarPeriod(p.id)}
-                className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
-                  carPeriod === p.id
-                    ? 'bg-white dark:bg-card-dark text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-            <p className="text-[10px] text-slate-400">주유비</p>
-            <p className="text-sm font-extrabold tabular-nums mt-0.5">
-              {formatKRW(carStats.fuelCost)}
-            </p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-            <p className="text-[10px] text-slate-400">정비비</p>
-            <p className="text-sm font-extrabold tabular-nums mt-0.5">
-              {formatKRW(carStats.maintCost)}
-            </p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-emerald-500/10">
-            <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
-              총 합계
-            </p>
-            <p className="text-sm font-extrabold tabular-nums mt-0.5 text-emerald-700 dark:text-emerald-400">
-              {formatKRW(carStats.totalCarCost)}
-            </p>
-          </div>
-        </div>
-
-        {/* 기간별 지출 금액 막대그래프 */}
-        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              {carPeriod === 'month'
-                ? '이번 달 날짜별 지출'
-                : carPeriod === 'year'
-                  ? `${thisYearPrefix}년 월간 지출`
-                  : '연간 지출'}
-            </span>
-            <span className="text-[11px] text-slate-400">
-              {carPeriod === 'month' ? '주유 + 정비' : '단위: 만원 (주유+정비)'}
-            </span>
-          </div>
-
-          {carStats.bars.length === 0 || carStats.maxAmount === 0 ? (
-            <p className="text-xs text-slate-400 text-center py-6">
-              선택한 기간의 차량 지출 내역이 없습니다.
-            </p>
-          ) : (
-            <div
-              className={`flex items-end h-32 pt-4 ${
-                carPeriod === 'year' ? 'gap-0.5' : 'gap-1.5'
-              }`}
-            >
-              {carStats.bars.map((bar) => {
-                const heightPct =
-                  bar.amount > 0
-                    ? Math.max(10, Math.round((bar.amount / carStats.maxAmount) * 100))
-                    : 0;
-                return (
-                  <div
-                    key={bar.key}
-                    className="flex-1 min-w-0 flex flex-col items-center gap-1 h-full justify-end"
-                  >
-                    <span className="text-[9px] font-bold tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      {formatBarValue(bar.amount, carPeriod)}
-                    </span>
-                    <div className="w-full flex-1 flex items-end justify-center">
-                      {bar.amount > 0 ? (
-                        <div
-                          className="w-full max-w-[26px] rounded-t-md bg-emerald-500/85 dark:bg-emerald-500/75 transition-all"
-                          style={{ height: `${heightPct}%` }}
-                        />
-                      ) : (
-                        <div className="w-full max-w-[26px] h-[2px] rounded-full bg-slate-200 dark:bg-slate-700" />
-                      )}
-                    </div>
-                    <span className="text-[9px] text-slate-400 tabular-nums whitespace-nowrap">
-                      {bar.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
+      {/* BLOCK 3: 나의 차량 유지비 (일간 · 월간 · 연간 + 좌우 스와이프) */}
+      <CarStatsBlock
+        fuelLogs={data.fuelLogs}
+        maintenanceLogs={data.maintenanceLogs}
+      />
       </div>
     </div>
   );
