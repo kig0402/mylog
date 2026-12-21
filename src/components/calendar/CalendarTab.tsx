@@ -348,12 +348,8 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
 
   const monthEvents = useMemo(() => {
     const list = allEvents.filter((e) => e.date.startsWith(monthPrefix));
-    return [...list].sort((a, b) =>
-      filterMode === 'upcoming'
-        ? a.date.localeCompare(b.date)
-        : b.date.localeCompare(a.date)
-    );
-  }, [allEvents, monthPrefix, filterMode]);
+    return [...list].sort((a, b) => a.date.localeCompare(b.date));
+  }, [allEvents, monthPrefix]);
 
   const selectedDayEvents = eventsByDate.get(selectedDate) || [];
   const displayedEvents = viewScope === 'month' ? monthEvents : selectedDayEvents;
