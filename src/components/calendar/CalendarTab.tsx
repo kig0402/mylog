@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -31,6 +31,7 @@ export interface CalendarEvent {
 interface CalendarTabProps {
   onOpenItem: (itemId: string) => void;
   onGoCar: () => void;
+  todaySignal?: number;
 }
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -91,6 +92,7 @@ const FILTER_LABELS: Record<CalendarFilterMode, string> = {
 export const CalendarTab: React.FC<CalendarTabProps> = ({
   onOpenItem,
   onGoCar,
+  todaySignal = 0,
 }) => {
   const { data } = useApp();
   const today = todayISO();
@@ -448,6 +450,12 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
     setSelectedDate(today);
     setViewScope('month');
   };
+
+  useEffect(() => {
+    if (todaySignal > 0) {
+      goToday();
+    }
+  }, [todaySignal]);
 
   return (
     <div className="space-y-4">

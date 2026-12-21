@@ -19,6 +19,18 @@ const AppShell: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
+  const [calendarTodaySignal, setCalendarTodaySignal] = useState(0);
+
+  const handleTabChange = useCallback(
+    (tab: MainTab) => {
+      if (tab === 'calendar' && activeTab === 'calendar') {
+        setCalendarTodaySignal((n) => n + 1);
+      } else {
+        setActiveTab(tab);
+      }
+    },
+    [activeTab]
+  );
 
   const careAlertCount = useMemo(() => buildCareAlerts(data).length, [data]);
 
@@ -48,7 +60,7 @@ const AppShell: React.FC = () => {
       {/* MacBook / PC Left Sidebar */}
       <DesktopSidebar
         activeTab={activeTab}
-        onChange={setActiveTab}
+        onChange={handleTabChange}
         careAlertCount={careAlertCount}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
@@ -74,6 +86,7 @@ const AppShell: React.FC = () => {
             <CalendarTab
               onOpenItem={handleOpenItem}
               onGoCar={() => setActiveTab('car')}
+              todaySignal={calendarTodaySignal}
             />
           )}
           {activeTab === 'care' && <CareTab />}
@@ -84,7 +97,7 @@ const AppShell: React.FC = () => {
       {/* Mobile Bottom Nav */}
       <BottomNav
         activeTab={activeTab}
-        onChange={setActiveTab}
+        onChange={handleTabChange}
         careAlertCount={careAlertCount}
       />
 
