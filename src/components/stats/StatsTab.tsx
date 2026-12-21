@@ -25,6 +25,18 @@ function formatCompactKRW(amount: number): string {
   return formatNumber(amount);
 }
 
+function formatBarValue(amount: number, period: CarPeriod): string {
+  if (amount <= 0) return '';
+  if (period === 'year') {
+    const man = Math.round((amount / 10000) * 10) / 10;
+    return String(man);
+  }
+  if (period === 'all') {
+    return Math.round(amount / 10000).toLocaleString('ko-KR');
+  }
+  return formatCompactKRW(amount);
+}
+
 export const StatsTab: React.FC = () => {
   const { data } = useApp();
   const [carPeriod, setCarPeriod] = useState<CarPeriod>('year');
@@ -153,7 +165,7 @@ export const StatsTab: React.FC = () => {
           amount,
         }));
     } else if (carPeriod === 'year') {
-      // 올해: 1월~12월 지출 금액 막대그래프
+      // 월간: 올해 1월~12월 지출 금액 막대그래프
       const monthTotals = Array.from({ length: 12 }, () => 0);
       for (const f of filteredFuel) {
         const m = Number((f.date || '').slice(5, 7));
@@ -165,7 +177,7 @@ export const StatsTab: React.FC = () => {
       }
       bars = monthTotals.map((amount, idx) => ({
         key: `${thisYearPrefix}-${idx + 1}`,
-        label: `${idx + 1}월`,
+        label: `${idx + 1}`,
         amount,
       }));
     } else {
@@ -405,8 +417,8 @@ export const StatsTab: React.FC = () => {
             {(
               [
                 { id: 'month', label: '이번 달' },
-                { id: 'year', label: '올해' },
-                { id: 'all', label: '전체' },
+                { id: 'year', label: '월간' },
+                { id: 'all', label: '연간' },
               ] as const
             ).map((p) => (
               <button
@@ -455,10 +467,12 @@ export const StatsTab: React.FC = () => {
               {carPeriod === 'month'
                 ? '이번 달 날짜별 지출'
                 : carPeriod === 'year'
-                  ? `${thisYearPrefix}년 월별 지출`
-                  : '연도별 지출'}
+                  ? `${thisYearPrefix}년 월간 지출`
+                  : '연간 지출'}
             </span>
-            <span className="text-[11px] text-slate-400">주유 + 정비</span>
+            <span className="text-[11px] text-slate-400">
+              {carPeriod === 'month' ? '주유 + 정비' : '단위: 만원 (주유+정비)'}
+            </span>
           </div>
 
           {carStats.bars.length === 0 || carStats.maxAmount === 0 ? (
@@ -466,7 +480,11 @@ export const StatsTab: React.FC = () => {
               선택한 기간의 차량 지출 내역이 없습니다.
             </p>
           ) : (
-            <div className="flex items-end gap-1.5 h-32 pt-4">
+            <div
+              className={`flex items-end h-32 pt-4 ${
+                carPeriod === 'year' ? 'gap-0.5' : 'gap-1.5'
+              }`}
+            >
               {carStats.bars.map((bar) => {
                 const heightPct =
                   bar.amount > 0
@@ -477,8 +495,8 @@ export const StatsTab: React.FC = () => {
                     key={bar.key}
                     className="flex-1 min-w-0 flex flex-col items-center gap-1 h-full justify-end"
                   >
-                    <span className="text-[9px] font-bold tabular-nums text-slate-600 dark:text-slate-300 truncate max-w-full">
-                      {formatCompactKRW(bar.amount)}
+                    <span className="text-[9px] font-bold tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      {formatBarValue(bar.amount, carPeriod)}
                     </span>
                     <div className="w-full flex-1 flex items-end justify-center">
                       {bar.amount > 0 ? (
