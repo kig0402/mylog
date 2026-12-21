@@ -34,6 +34,10 @@ jobs:
           mkdir -p "$HOME/.android"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android | head -n 15
+          else
+            echo "WARNING: MYLOG_DEBUG_KEYSTORE_BASE64 is empty!"
+            exit 1
           fi
 
       - name: Install dependencies
@@ -57,7 +61,7 @@ jobs:
           rm -f "$RES_DIR"/values/ic_launcher_background.xml
           cp -r assets/android-icons/* "$RES_DIR"/
 
-      - name: Configure Android permissions and versionCode
+      - name: Configure Android permissions, signing, and versionCode
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "POST_NOTIFICATIONS" "$MANIFEST"; then
@@ -66,6 +70,17 @@ jobs:
           GRADLE="android/app/build.gradle"
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" "$GRADLE"
           sed -i "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" "$GRADLE"
+          python3 -c '
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          txt = p.read_text()
+          ks = "$HOME/.android/debug.keystore".replace("$HOME", __import__("os").environ["HOME"])
+          block = f"""    signingConfigs {{\n        debug {{\n            storeFile file("{ks}")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }}\n    }}\n    buildTypes {{"""
+          if "signingConfigs" not in txt:
+              txt = txt.replace("    buildTypes {", block, 1)
+              p.write_text(txt)
+          '
+          grep -n -C 2 "versionCode\|storeFile" "$GRADLE"
 
       - name: Build Debug APK
         working-directory: android
@@ -73,8 +88,11 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Prepare direct APK filename
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk mylog-latest.apk
+      - name: Prepare and verify APK signature
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk mylog-latest.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs mylog-latest.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
