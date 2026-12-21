@@ -49,18 +49,7 @@ export const MaintenanceFormModal: React.FC<MaintenanceFormModalProps> = ({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const customList = customItemsText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const items = [...selectedConsumables, ...customList];
-    if (items.length === 0) {
-      showToast('점검·교체 항목을 1개 이상 선택하거나 입력해 주세요.');
-      return;
-    }
-
+  const saveLog = (items: string[]) => {
     upsertMaintenanceLog(
       {
         id: initial?.id ?? uid('maint'),
@@ -74,13 +63,39 @@ export const MaintenanceFormModal: React.FC<MaintenanceFormModalProps> = ({
       },
       syncConsumables ? selectedConsumables : undefined
     );
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const customList = customItemsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const items = [...selectedConsumables, ...customList];
+    if (items.length === 0) {
+      showToast('점검·교체 항목을 1개 이상 선택하거나 입력해 주세요.');
+      return;
+    }
+    saveLog(items);
+    onClose();
+  };
+
+  const handleBackdropClose = () => {
+    const customList = customItemsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const items = [...selectedConsumables, ...customList];
+    if (initial && items.length > 0) {
+      saveLog(items);
+    }
     onClose();
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={handleBackdropClose}
     >
       <div
         className="w-full max-w-lg max-h-[92vh] flex flex-col bg-surface-light dark:bg-surface-dark rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"

@@ -78,14 +78,32 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     | null
   >(null);
 
+  const handleCloseWithAutoSave = () => {
+    if (item) {
+      if (newLogText.trim()) {
+        addTimelineEntry(item.id, {
+          date: newLogDate,
+          type: newLogType,
+          content: newLogText.trim(),
+        });
+        setNewLogText('');
+      }
+      if (showInkEditor && inkName.trim()) {
+        changePenInk(item.id, inkName.trim(), inkColor);
+        setShowInkEditor(false);
+      }
+    }
+    onClose();
+  };
+
   useEffect(() => {
     if (!item) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') handleCloseWithAutoSave();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [item, onClose]);
+  });
 
   if (!item) return null;
 
@@ -122,7 +140,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={handleCloseWithAutoSave}
     >
       <div
         className="w-full max-w-lg max-h-[92vh] flex flex-col bg-surface-light dark:bg-surface-dark rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"

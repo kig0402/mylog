@@ -214,7 +214,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3 pb-20 md:pb-4">
           {filteredItems.map((item) => (
             <ItemCard
               key={item.id}

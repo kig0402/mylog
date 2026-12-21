@@ -36,6 +36,19 @@ export const ConsumableFormModal: React.FC<ConsumableFormModalProps> = ({
 
   if (!open) return null;
 
+  const saveConsumable = (km?: number, months?: number) => {
+    upsertConsumable({
+      id: initial?.id ?? uid('cons'),
+      name: name.trim(),
+      intervalKm: km,
+      intervalMonths: months,
+      lastReplacedDate,
+      lastReplacedOdometer: Math.max(0, Number(lastReplacedOdometer) || 0),
+      memo: memo.trim() || undefined,
+    });
+    showToast(initial ? '소모품이 수정되었습니다.' : '소모품이 추가되었습니다.');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
@@ -48,24 +61,23 @@ export const ConsumableFormModal: React.FC<ConsumableFormModalProps> = ({
       showToast('교체 주기(거리 또는 기간) 중 하나 이상을 입력해 주세요.');
       return;
     }
+    saveConsumable(km, months);
+    onClose();
+  };
 
-    upsertConsumable({
-      id: initial?.id ?? uid('cons'),
-      name: name.trim(),
-      intervalKm: km,
-      intervalMonths: months,
-      lastReplacedDate,
-      lastReplacedOdometer: Math.max(0, Number(lastReplacedOdometer) || 0),
-      memo: memo.trim() || undefined,
-    });
-    showToast(initial ? '소모품이 수정되었습니다.' : '소모품이 추가되었습니다.');
+  const handleBackdropClose = () => {
+    const km = Number(intervalKm) > 0 ? Number(intervalKm) : undefined;
+    const months = Number(intervalMonths) > 0 ? Number(intervalMonths) : undefined;
+    if (initial && name.trim() && (km || months)) {
+      saveConsumable(km, months);
+    }
     onClose();
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={handleBackdropClose}
     >
       <div
         className="w-full max-w-lg max-h-[90vh] flex flex-col bg-surface-light dark:bg-surface-dark rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"

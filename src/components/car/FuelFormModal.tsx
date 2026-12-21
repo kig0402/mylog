@@ -39,13 +39,7 @@ export const FuelFormModal: React.FC<FuelFormModalProps> = ({
   const calculatedLiters =
     costNum > 0 && pplNum > 0 ? Number((costNum / pplNum).toFixed(2)) : 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (costNum <= 0 || pplNum <= 0) {
-      showToast('주유 금액과 리터당 단가를 입력해 주세요.');
-      return;
-    }
-
+  const saveLog = () => {
     upsertFuelLog({
       id: initial?.id ?? uid('fuel'),
       date,
@@ -57,13 +51,29 @@ export const FuelFormModal: React.FC<FuelFormModalProps> = ({
       memo: memo.trim(),
       createdAt: initial?.createdAt ?? Date.now(),
     });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (costNum <= 0) {
+      showToast('주유 금액을 입력해 주세요.');
+      return;
+    }
+    saveLog();
+    onClose();
+  };
+
+  const handleBackdropClose = () => {
+    if (initial && costNum > 0) {
+      saveLog();
+    }
     onClose();
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={handleBackdropClose}
     >
       <div
         className="w-full max-w-lg max-h-[90vh] flex flex-col bg-surface-light dark:bg-surface-dark rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"
@@ -142,29 +152,30 @@ export const FuelFormModal: React.FC<FuelFormModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  리터당 단가 (₩/L) *
+                  리터당 단가 (₩/L, 선택)
                 </label>
                 <input
                   type="number"
                   inputMode="numeric"
                   min={0}
-                  required
                   value={pricePerLiter}
                   onChange={(e) => setPricePerLiter(e.target.value)}
-                  placeholder="1640"
+                  placeholder="선택 입력"
                   className="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-blue-500/10 flex items-center justify-between text-xs">
-              <span className="font-medium text-blue-700 dark:text-blue-300">
-                자동 계산 주유량
-              </span>
-              <span className="font-bold text-blue-700 dark:text-blue-300 tabular-nums text-sm">
-                {calculatedLiters.toFixed(2)} L
-              </span>
-            </div>
+            {pplNum > 0 && (
+              <div className="p-3 rounded-xl bg-blue-500/10 flex items-center justify-between text-xs">
+                <span className="font-medium text-blue-700 dark:text-blue-300">
+                  자동 계산 주유량
+                </span>
+                <span className="font-bold text-blue-700 dark:text-blue-300 tabular-nums text-sm">
+                  {calculatedLiters.toFixed(2)} L
+                </span>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">

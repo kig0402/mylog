@@ -149,13 +149,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) {
-      showToast('항목 이름을 입력해 주세요.');
-      return;
-    }
-
+  const buildAndSaveItem = (toastMsg: string) => {
     const numericPrice = Math.max(0, Number(price.replace(/,/g, '')) || 0);
     const now = Date.now();
 
@@ -225,14 +219,32 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     }
 
     upsertItem(item);
-    showToast(initialItem ? '항목이 수정되었습니다.' : '새 항목이 등록되었습니다.');
+    showToast(toastMsg);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      showToast('항목 이름을 입력해 주세요.');
+      return;
+    }
+    buildAndSaveItem(
+      initialItem ? '항목이 수정되었습니다.' : '새 항목이 등록되었습니다.'
+    );
+    onClose();
+  };
+
+  const handleBackdropClose = () => {
+    if (name.trim()) {
+      buildAndSaveItem('자동 저장되었습니다.');
+    }
     onClose();
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={handleBackdropClose}
     >
       <div
         className="w-full max-w-lg max-h-[92vh] flex flex-col bg-surface-light dark:bg-surface-dark rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"

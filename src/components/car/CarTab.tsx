@@ -11,7 +11,6 @@ import {
 import { CarConsumable, FuelLog, MaintenanceLog } from '../../types';
 import { useApp } from '../../context/AppContext';
 import {
-  computeFuelEfficiencies,
   daysBetween,
   formatDate,
   formatKRW,
@@ -19,6 +18,7 @@ import {
   getConsumableStatus,
   todayISO,
 } from '../../utils/format';
+import { ConfirmDialog } from '../ConfirmDialog';
 import { ConsumableFormModal } from './ConsumableFormModal';
 import { FuelFormModal } from './FuelFormModal';
 import { MaintenanceFormModal } from './MaintenanceFormModal';
@@ -48,11 +48,8 @@ export const CarTab: React.FC = () => {
 
   const [maintModalOpen, setMaintModalOpen] = useState(false);
   const [editingMaint, setEditingMaint] = useState<MaintenanceLog | null>(null);
-
-  const fuelEff = useMemo(
-    () => computeFuelEfficiencies(data.fuelLogs),
-    [data.fuelLogs]
-  );
+  const [pendingReplaceCons, setPendingReplaceCons] =
+    useState<CarConsumable | null>(null);
 
   const sortedConsumables = useMemo(() => {
     return [...data.consumables]
@@ -73,6 +70,47 @@ export const CarTab: React.FC = () => {
       return b.createdAt - a.createdAt;
     });
   }, [data.maintenanceLogs]);
+
+  const fuelByMonth = useMemo(() => {
+    const groups: { ym: string; label: string; total: number; logs: FuelLog[] }[] = [];
+    const map = new Map<string, FuelLog[]>();
+    for (const log of sortedFuelLogs) {
+      const ym = (log.date || '').slice(0, 7) || '미지정';
+      const arr = map.get(ym) || [];
+      arr.push(log);
+      map.set(ym, arr);
+    }
+    for (const [ym, logs] of map.entries()) {
+      const [y, m] = ym.split('-');
+      const label = y && m ? `${y}년 ${Number(m)}월` : ym;
+      const total = logs.reduce((acc, l) => acc + l.totalCost, 0);
+      groups.push({ ym, label, total, logs });
+    }
+    return groups;
+  }, [sortedFuelLogs]);
+
+  const maintByMonth = useMemo(() => {
+    const groups: {
+      ym: string;
+      label: string;
+      total: number;
+      logs: MaintenanceLog[];
+    }[] = [];
+    const map = new Map<string, MaintenanceLog[]>();
+    for (const log of sortedMaintLogs) {
+      const ym = (log.date || '').slice(0, 7) || '미지정';
+      const arr = map.get(ym) || [];
+      arr.push(log);
+      map.set(ym, arr);
+    }
+    for (const [ym, logs] of map.entries()) {
+      const [y, m] = ym.split('-');
+      const label = y && m ? `${y}년 ${Number(m)}월` : ym;
+      const total = logs.reduce((acc, l) => acc + l.totalCost, 0);
+      groups.push({ ym, label, total, logs });
+    }
+    return groups;
+  }, [sortedMaintLogs]);
 
   const handleCarSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,27 +244,28 @@ export const CarTab: React.FC = () => {
             </div>
           </form>
         ) : (
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {data.car.name}
-                </p>
-                {data.car.purchaseDate && (
-                  <span className="text-[11px] text-slate-400 tabular-nums">
-                    · 구입 {formatDate(data.car.purchaseDate)} (D+
-                    {Math.max(1, daysBetween(data.car.purchaseDate, todayISO()) + 1).toLocaleString('ko-KR')})
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
+                {data.car.name}
+              </span>
+              {data.car.purchaseDate && (
+                <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                  · 구입 {formatDate(data.car.purchaseDate)} (D+
+                  {Math.max(1, daysBetween(data.car.purchaseDate, todayISO()) + 1).toLocaleString('ko-KR')})
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                 <div className="flex items-baseline gap-1">
                   <span className="text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">
                     {formatNumber(data.car.odometer)}
                   </span>
                   <span className="text-sm font-semibold text-slate-400">km</span>
                 </div>
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
                   {formatDate(
                     data.car.odometerUpdatedDate ||
                       new Date(data.car.updatedAt || Date.now())
@@ -236,30 +275,22 @@ export const CarTab: React.FC = () => {
                   기준
                 </span>
               </div>
-              {fuelEff.averageKmPerL !== null && (
-                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
-                  누적 평균 연비{' '}
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {fuelEff.averageKmPerL.toFixed(1)} km/L
-                  </span>
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setCarNameInput(data.car.name);
+                  setPurchaseDateInput(data.car.purchaseDate || todayISO());
+                  setOdometerInput(String(data.car.odometer));
+                  setOdometerDateInput(data.car.odometerUpdatedDate || todayISO());
+                  setSyncUnreplaced(true);
+                  setEditingCar(true);
+                }}
+                className="shrink-0 whitespace-nowrap px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                정보 수정
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setCarNameInput(data.car.name);
-                setPurchaseDateInput(data.car.purchaseDate || todayISO());
-                setOdometerInput(String(data.car.odometer));
-                setOdometerDateInput(data.car.odometerUpdatedDate || todayISO());
-                setSyncUnreplaced(true);
-                setEditingCar(true);
-              }}
-              className="shrink-0 whitespace-nowrap px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              정보 수정
-            </button>
           </div>
         )}
       </div>
@@ -291,7 +322,7 @@ export const CarTab: React.FC = () => {
 
       {/* 1. 소모품 관리 */}
       {subTab === 'consumables' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3 pb-20 md:pb-4">
           {sortedConsumables.map(({ c, status }) => {
             const barWidth = Math.min(100, Math.max(2, status.percent));
             const barColor =
@@ -346,7 +377,7 @@ export const CarTab: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => replaceConsumableNow(c.id)}
+                    onClick={() => setPendingReplaceCons(c)}
                     className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-semibold active:scale-95 transition"
                   >
                     <RefreshCw className="w-3 h-3" />
@@ -385,75 +416,81 @@ export const CarTab: React.FC = () => {
         </div>
       )}
 
-      {/* 2. 주유 기록 */}
+      {/* 2. 주유 기록 (월별 구분) */}
       {subTab === 'fuel' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
-          {sortedFuelLogs.length === 0 ? (
-            <div className="md:col-span-2 bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
+        <div className="space-y-4 pb-20 md:pb-4">
+          {fuelByMonth.length === 0 ? (
+            <div className="bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 주유 기록이 없습니다
               </p>
               <p className="text-xs text-slate-400 mt-1">
-                주유를 2회 이상 기록하면 구간 연비가 자동 계산됩니다.
+                우측 하단 + 버튼을 눌러 주유 내역을 기록해 보세요.
               </p>
             </div>
           ) : (
-            sortedFuelLogs.map((log) => {
-              const segEff = fuelEff.byId[log.id];
-              return (
-                <button
-                  key={log.id}
-                  type="button"
-                  onClick={() => {
-                    setEditingFuel(log);
-                    setFuelModalOpen(true);
-                  }}
-                  className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs text-slate-400 tabular-nums">
-                        {formatDate(log.date)} · {log.stationName}
-                      </p>
-                      <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
-                        {formatKRW(log.totalCost)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      {segEff !== null && segEff !== undefined ? (
-                        <span className="inline-block px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-bold tabular-nums">
-                          {segEff.toFixed(1)} km/L
+            fuelByMonth.map((group) => (
+              <div key={group.ym} className="space-y-2">
+                <div className="flex items-baseline justify-between px-1">
+                  <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                    {group.label}
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                    월 합계 {formatKRW(group.total)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
+                  {group.logs.map((log) => (
+                    <button
+                      key={log.id}
+                      type="button"
+                      onClick={() => {
+                        setEditingFuel(log);
+                        setFuelModalOpen(true);
+                      }}
+                      className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs text-slate-400 tabular-nums">
+                            {formatDate(log.date)} · {log.stationName}
+                          </p>
+                          <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                            {formatKRW(log.totalCost)}
+                          </p>
+                        </div>
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                          {formatNumber(log.odometer)} km
                         </span>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">기준 기록</span>
+                      </div>
+                      {(log.pricePerLiter > 0 || log.memo) && (
+                        <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums gap-2">
+                          <span>
+                            {log.pricePerLiter > 0 && log.liters > 0
+                              ? `${log.liters.toFixed(2)}L (${formatKRW(log.pricePerLiter)}/L)`
+                              : ''}
+                          </span>
+                          {log.memo && (
+                            <span className="truncate text-[11px]">
+                              {log.memo}
+                            </span>
+                          )}
+                        </div>
                       )}
-                      <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
-                        {formatNumber(log.odometer)} km
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    <span>
-                      {log.liters.toFixed(2)}L ({formatKRW(log.pricePerLiter)}/L)
-                    </span>
-                    {log.memo && (
-                      <span className="truncate max-w-[160px] text-[11px]">
-                        {log.memo}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))
           )}
         </div>
       )}
 
-      {/* 3. 정비소 방문 이력 */}
+      {/* 3. 정비소 방문 이력 (월별 구분) */}
       {subTab === 'maintenance' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
-          {sortedMaintLogs.length === 0 ? (
-            <div className="md:col-span-2 bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
+        <div className="space-y-4 pb-20 md:pb-4">
+          {maintByMonth.length === 0 ? (
+            <div className="bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 정비 이력이 없습니다
               </p>
@@ -462,47 +499,61 @@ export const CarTab: React.FC = () => {
               </p>
             </div>
           ) : (
-            sortedMaintLogs.map((log) => (
-              <button
-                key={log.id}
-                type="button"
-                onClick={() => {
-                  setEditingMaint(log);
-                  setMaintModalOpen(true);
-                }}
-                className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition space-y-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xs text-slate-400 tabular-nums">
-                      {formatDate(log.date)} · {log.shopName}
-                    </p>
-                    <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
-                      {formatKRW(log.totalCost)}
-                    </p>
-                  </div>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                    {formatNumber(log.odometer)} km
+            maintByMonth.map((group) => (
+              <div key={group.ym} className="space-y-2">
+                <div className="flex items-baseline justify-between px-1">
+                  <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                    {group.label}
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                    월 합계 {formatKRW(group.total)}
                   </span>
                 </div>
-
-                <div className="flex flex-wrap gap-1">
-                  {log.items.map((it, idx) => (
-                    <span
-                      key={`${it}-${idx}`}
-                      className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[11px] font-semibold"
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
+                  {group.logs.map((log) => (
+                    <button
+                      key={log.id}
+                      type="button"
+                      onClick={() => {
+                        setEditingMaint(log);
+                        setMaintModalOpen(true);
+                      }}
+                      className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition space-y-2"
                     >
-                      {it}
-                    </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs text-slate-400 tabular-nums">
+                            {formatDate(log.date)} · {log.shopName}
+                          </p>
+                          <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                            {formatKRW(log.totalCost)}
+                          </p>
+                        </div>
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                          {formatNumber(log.odometer)} km
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {log.items.map((it, idx) => (
+                          <span
+                            key={`${it}-${idx}`}
+                            className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[11px] font-semibold"
+                          >
+                            {it}
+                          </span>
+                        ))}
+                      </div>
+
+                      {log.memo && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          {log.memo}
+                        </p>
+                      )}
+                    </button>
                   ))}
                 </div>
-
-                {log.memo && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {log.memo}
-                  </p>
-                )}
-              </button>
+              </div>
             ))
           )}
         </div>
@@ -549,6 +600,19 @@ export const CarTab: React.FC = () => {
           }}
         />
       )}
+      <ConfirmDialog
+        open={pendingReplaceCons !== null}
+        title="교체 등록하시겠습니까?"
+        message={`'${pendingReplaceCons?.name ?? ''}'을(를) 오늘 날짜(${formatDate(todayISO())})와 현재 주행거리(${formatNumber(data.car.odometer)}km)로 교체 등록합니다.`}
+        confirmLabel="교체 등록"
+        onCancel={() => setPendingReplaceCons(null)}
+        onConfirm={() => {
+          if (pendingReplaceCons) {
+            replaceConsumableNow(pendingReplaceCons.id);
+          }
+          setPendingReplaceCons(null);
+        }}
+      />
     </div>
   );
 };

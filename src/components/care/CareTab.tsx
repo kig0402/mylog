@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { buildCareAlerts, CareAlert } from '../../utils/care';
-import { formatDate, formatKRW, formatNumber } from '../../utils/format';
+import { formatDate, formatKRW, formatNumber, todayISO } from '../../utils/format';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 type FeedFilter = 'all' | 'inventory' | 'fuel' | 'maintenance';
 
@@ -34,6 +35,8 @@ export const CareTab: React.FC = () => {
   } = useApp();
 
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
+  const [pendingReplaceAlert, setPendingReplaceAlert] =
+    useState<CareAlert | null>(null);
 
   const alerts = useMemo(() => buildCareAlerts(data), [data]);
 
@@ -43,7 +46,7 @@ export const CareTab: React.FC = () => {
     } else if (alert.kind === 'subscription') {
       confirmSubscriptionPayment(alert.targetId);
     } else if (alert.kind === 'consumable') {
-      replaceConsumableNow(alert.targetId);
+      setPendingReplaceAlert(alert);
     }
   };
 
@@ -277,6 +280,20 @@ export const CareTab: React.FC = () => {
         )}
       </section>
       </div>
+
+      <ConfirmDialog
+        open={pendingReplaceAlert !== null}
+        title="교체 등록하시겠습니까?"
+        message={`'${pendingReplaceAlert?.title ?? ''}'을(를) 오늘 날짜(${formatDate(todayISO())})와 현재 주행거리(${formatNumber(data.car.odometer)}km)로 교체 등록합니다.`}
+        confirmLabel="교체 등록"
+        onCancel={() => setPendingReplaceAlert(null)}
+        onConfirm={() => {
+          if (pendingReplaceAlert) {
+            replaceConsumableNow(pendingReplaceAlert.targetId);
+          }
+          setPendingReplaceAlert(null);
+        }}
+      />
     </div>
   );
 };

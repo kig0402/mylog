@@ -2,9 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Award, Car, CreditCard, Package, TrendingDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
-  computeFuelEfficiencies,
-  formatDate,
   formatKRW,
+  formatNumber,
   getItemDailyCost,
   getItemUsageDays,
   getSubscriptionAnnualCost,
@@ -13,6 +12,18 @@ import {
 } from '../../utils/format';
 
 type CarPeriod = 'month' | 'year' | 'all';
+
+function formatCompactKRW(amount: number): string {
+  if (amount <= 0) return '';
+  if (amount >= 100000000) {
+    return `${(amount / 100000000).toFixed(1)}억`;
+  }
+  if (amount >= 10000) {
+    const man = amount / 10000;
+    return `${man >= 10 || Number.isInteger(man) ? Math.round(man) : man.toFixed(1)}만`;
+  }
+  return formatNumber(amount);
+}
 
 export const StatsTab: React.FC = () => {
   const { data } = useApp();
@@ -107,7 +118,7 @@ export const StatsTab: React.FC = () => {
     };
   }, [data.items]);
 
-  // 3. 차량 유지비 & 연비
+  // 3. 차량 유지비 & 기간별 지출 그래프
   const carStats = useMemo(() => {
     const matchPeriod = (dateISO: string) => {
       if (carPeriod === 'month') return dateISO.startsWith(thisMonthPrefix);
@@ -115,29 +126,78 @@ export const StatsTab: React.FC = () => {
       return true;
     };
 
-    const fuelCost = data.fuelLogs
-      .filter((f) => matchPeriod(f.date))
-      .reduce((acc, f) => acc + f.totalCost, 0);
+    const filteredFuel = data.fuelLogs.filter((f) => matchPeriod(f.date));
+    const filteredMaint = data.maintenanceLogs.filter((m) => matchPeriod(m.date));
 
-    const maintCost = data.maintenanceLogs
-      .filter((m) => matchPeriod(m.date))
-      .reduce((acc, m) => acc + m.totalCost, 0);
+    const fuelCost = filteredFuel.reduce((acc, f) => acc + f.totalCost, 0);
+    const maintCost = filteredMaint.reduce((acc, m) => acc + m.totalCost, 0);
 
-    const eff = computeFuelEfficiencies(data.fuelLogs);
+    let bars: { key: string; label: string; amount: number }[] = [];
+
+    if (carPeriod === 'month') {
+      // 이번 달: 날짜별 지출 금액
+      const dayMap = new Map<string, number>();
+      for (const f of filteredFuel) {
+        if (!f.date) continue;
+        dayMap.set(f.date, (dayMap.get(f.date) || 0) + f.totalCost);
+      }
+      for (const m of filteredMaint) {
+        if (!m.date) continue;
+        dayMap.set(m.date, (dayMap.get(m.date) || 0) + m.totalCost);
+      }
+      bars = Array.from(dayMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([date, amount]) => ({
+          key: date,
+          label: `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`,
+          amount,
+        }));
+    } else if (carPeriod === 'year') {
+      // 올해: 1월~12월 지출 금액 막대그래프
+      const monthTotals = Array.from({ length: 12 }, () => 0);
+      for (const f of filteredFuel) {
+        const m = Number((f.date || '').slice(5, 7));
+        if (m >= 1 && m <= 12) monthTotals[m - 1] += f.totalCost;
+      }
+      for (const mLog of filteredMaint) {
+        const m = Number((mLog.date || '').slice(5, 7));
+        if (m >= 1 && m <= 12) monthTotals[m - 1] += mLog.totalCost;
+      }
+      bars = monthTotals.map((amount, idx) => ({
+        key: `${thisYearPrefix}-${idx + 1}`,
+        label: `${idx + 1}월`,
+        amount,
+      }));
+    } else {
+      // 전체: 연도별 지출 금액 막대그래프 (2025년, 2026년 등)
+      const yearMap = new Map<string, number>();
+      for (const f of filteredFuel) {
+        const y = (f.date || '').slice(0, 4);
+        if (y) yearMap.set(y, (yearMap.get(y) || 0) + f.totalCost);
+      }
+      for (const m of filteredMaint) {
+        const y = (m.date || '').slice(0, 4);
+        if (y) yearMap.set(y, (yearMap.get(y) || 0) + m.totalCost);
+      }
+      bars = Array.from(yearMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([year, amount]) => ({
+          key: year,
+          label: `${year}년`,
+          amount,
+        }));
+    }
+
+    const maxAmount = bars.reduce((mx, b) => Math.max(mx, b.amount), 0);
 
     return {
       fuelCost,
       maintCost,
       totalCarCost: fuelCost + maintCost,
-      averageKmPerL: eff.averageKmPerL,
-      recentSegments: eff.recentSegments,
+      bars,
+      maxAmount,
     };
   }, [data.fuelLogs, data.maintenanceLogs, carPeriod, thisMonthPrefix, thisYearPrefix]);
-
-  const maxSegEff = useMemo(() => {
-    if (carStats.recentSegments.length === 0) return 20;
-    return Math.max(...carStats.recentSegments.map((s) => s.kmPerL), 10);
-  }, [carStats.recentSegments]);
 
   return (
     <div className="space-y-4">
@@ -154,13 +214,16 @@ export const StatsTab: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {/* BLOCK 1: 나의 소유 자산 (실물 · 무형) */}
       <section className="lg:col-span-2 bg-white dark:bg-card-dark rounded-2xl p-4 md:p-5 border border-slate-200/70 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white">
-            <Package className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            나의 소유 자산 (실물 · 무형)
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white min-w-0 truncate">
+            <Package className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="truncate">나의 소유 자산</span>
+            <span className="text-[11px] font-medium text-slate-400 shrink-0">
+              (실물·무형)
+            </span>
           </h2>
-          <span className="text-[11px] text-slate-400 tabular-nums">
-            사용 중 {assetStats.activeCount} · 졸업 {assetStats.archivedCount}
+          <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+            사용 {assetStats.activeCount} · 졸업 {assetStats.archivedCount}
           </span>
         </div>
 
@@ -264,12 +327,12 @@ export const StatsTab: React.FC = () => {
 
       {/* BLOCK 2: 나의 구독 고정비 */}
       <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white">
-            <CreditCard className="w-4 h-4 text-rose-500" />
-            나의 구독 고정비
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white min-w-0 truncate">
+            <CreditCard className="w-4 h-4 text-rose-500 shrink-0" />
+            <span className="truncate">나의 구독 고정비</span>
           </h2>
-          <span className="text-[11px] text-slate-400 tabular-nums">
+          <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap shrink-0">
             구독 중 {subStats.count}건
           </span>
         </div>
@@ -334,11 +397,11 @@ export const StatsTab: React.FC = () => {
       {/* BLOCK 3: 나의 차량 유지비 */}
       <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white">
-            <Car className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            나의 차량 유지비
+          <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white min-w-0 truncate">
+            <Car className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="truncate">나의 차량 유지비</span>
           </h2>
-          <div className="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <div className="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0">
             {(
               [
                 { id: 'month', label: '이번 달' },
@@ -385,47 +448,54 @@ export const StatsTab: React.FC = () => {
           </div>
         </div>
 
-        {/* 누적 평균 연비 및 최근 구간 연비 추이 */}
-        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-3">
+        {/* 기간별 지출 금액 막대그래프 */}
+        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              누적 평균 연비
+              {carPeriod === 'month'
+                ? '이번 달 날짜별 지출'
+                : carPeriod === 'year'
+                  ? `${thisYearPrefix}년 월별 지출`
+                  : '연도별 지출'}
             </span>
-            <span className="text-base font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {carStats.averageKmPerL !== null
-                ? `${carStats.averageKmPerL.toFixed(1)} km/L`
-                : '데이터 부족'}
-            </span>
+            <span className="text-[11px] text-slate-400">주유 + 정비</span>
           </div>
 
-          {carStats.recentSegments.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[11px] text-slate-400">최근 구간 연비 추이 (km/L)</p>
-              <div className="flex items-end gap-2 h-24 pt-4">
-                {carStats.recentSegments.map((seg) => {
-                  const heightPct = Math.max(
-                    14,
-                    Math.round((seg.kmPerL / maxSegEff) * 100)
-                  );
-                  return (
-                    <div
-                      key={seg.id}
-                      className="flex-1 flex flex-col items-center gap-1 h-full justify-end"
-                    >
-                      <span className="text-[10px] font-bold tabular-nums text-slate-600 dark:text-slate-300">
-                        {seg.kmPerL.toFixed(1)}
-                      </span>
-                      <div
-                        className="w-full max-w-[28px] rounded-t-lg bg-emerald-500/80 dark:bg-emerald-500/70 transition-all"
-                        style={{ height: `${heightPct}%` }}
-                      />
-                      <span className="text-[9px] text-slate-400 tabular-nums">
-                        {formatDate(seg.date).slice(5)}
-                      </span>
+          {carStats.bars.length === 0 || carStats.maxAmount === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-6">
+              선택한 기간의 차량 지출 내역이 없습니다.
+            </p>
+          ) : (
+            <div className="flex items-end gap-1.5 h-32 pt-4">
+              {carStats.bars.map((bar) => {
+                const heightPct =
+                  bar.amount > 0
+                    ? Math.max(10, Math.round((bar.amount / carStats.maxAmount) * 100))
+                    : 0;
+                return (
+                  <div
+                    key={bar.key}
+                    className="flex-1 min-w-0 flex flex-col items-center gap-1 h-full justify-end"
+                  >
+                    <span className="text-[9px] font-bold tabular-nums text-slate-600 dark:text-slate-300 truncate max-w-full">
+                      {formatCompactKRW(bar.amount)}
+                    </span>
+                    <div className="w-full flex-1 flex items-end justify-center">
+                      {bar.amount > 0 ? (
+                        <div
+                          className="w-full max-w-[26px] rounded-t-md bg-emerald-500/85 dark:bg-emerald-500/75 transition-all"
+                          style={{ height: `${heightPct}%` }}
+                        />
+                      ) : (
+                        <div className="w-full max-w-[26px] h-[2px] rounded-full bg-slate-200 dark:bg-slate-700" />
+                      )}
                     </div>
-                  );
-                })}
-              </div>
+                    <span className="text-[9px] text-slate-400 tabular-nums whitespace-nowrap">
+                      {bar.label}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

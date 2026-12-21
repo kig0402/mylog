@@ -14,13 +14,15 @@ import {
   todayISO,
 } from '../../utils/format';
 
+export type CalendarFilterMode = 'all' | 'record' | 'car' | 'upcoming';
+
 export interface CalendarEvent {
   id: string;
   date: string; // YYYY-MM-DD
   title: string;
   subtitle: string;
   badge: string;
-  isUpcoming: boolean;
+  category: 'record' | 'car' | 'upcoming';
   color: 'blue' | 'rose' | 'emerald' | 'amber' | 'slate';
   targetTab: 'inventory' | 'car';
   itemId?: string;
@@ -79,6 +81,13 @@ function buildCalendarCells(year: number, month: number) {
   return cells;
 }
 
+const FILTER_LABELS: Record<CalendarFilterMode, string> = {
+  all: '전체',
+  record: '기록',
+  car: '차계부',
+  upcoming: '향후',
+};
+
 export const CalendarTab: React.FC<CalendarTabProps> = ({
   onOpenItem,
   onGoCar,
@@ -89,7 +98,8 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
   const [viewYear, setViewYear] = useState(() => Number(today.slice(0, 4)));
   const [viewMonth, setViewMonth] = useState(() => Number(today.slice(5, 7))); // 1~12
   const [selectedDate, setSelectedDate] = useState<string>(today);
-  const [filterMode, setFilterMode] = useState<'all' | 'record' | 'upcoming'>('all');
+  const [filterMode, setFilterMode] = useState<CalendarFilterMode>('all');
+  const [viewScope, setViewScope] = useState<'month' | 'day'>('month');
 
   // 3-panel continuous swipe state (matches LifeStamp / HaruTodo feel)
   const [trackPercent, setTrackPercent] = useState(0);
@@ -115,7 +125,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
   const allEvents = useMemo<CalendarEvent[]>(() => {
     const events: CalendarEvent[] = [];
 
-    // 1. 보관함 아이템 관련 날짜 + 예정일
+    // 1. 보관함(소유물) 기록 + 향후 예정
     for (const item of data.items) {
       if (item.startDate) {
         events.push({
@@ -124,7 +134,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
           title: item.name,
           subtitle: `${item.category} · ${formatKRW(item.price)}`,
           badge: item.ownershipType === 'subscription' ? '구독 시작' : '구입',
-          isUpcoming: false,
+          category: 'record',
           color: 'blue',
           targetTab: 'inventory',
           itemId: item.id,
@@ -136,9 +146,12 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
           id: `arch_${item.id}`,
           date: item.archivedDate,
           title: item.name,
-          subtitle: item.ownershipType === 'subscription' ? '구독 해지 완료' : '졸업·폐기 처리',
+          subtitle:
+            item.ownershipType === 'subscription'
+              ? '구독 해지 완료'
+              : '졸업·폐기 처리',
           badge: item.ownershipType === 'subscription' ? '해지' : '졸업',
-          isUpcoming: false,
+          category: 'record',
           color: 'slate',
           targetTab: 'inventory',
           itemId: item.id,
@@ -161,7 +174,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
               : ''
           }`,
           badge: '결제 예정',
-          isUpcoming: true,
+          category: 'upcoming',
           color: 'rose',
           targetTab: 'inventory',
           itemId: item.id,
@@ -176,7 +189,8 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
           title: `${item.name} 보증 만료`,
           subtitle: item.category,
           badge: '보증 만료',
-          isUpcoming: item.electronics.warrantyExpiryDate >= today,
+          category:
+            item.electronics.warrantyExpiryDate >= today ? 'upcoming' : 'record',
           color: 'amber',
           targetTab: 'inventory',
           itemId: item.id,
@@ -204,7 +218,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
             title: `${item.name} 세척 예정`,
             subtitle: `주기 ${item.fountainPen.cleaningCycleDays || 30}일`,
             badge: '세척 예정',
-            isUpcoming: true,
+            category: 'upcoming',
             color: 'amber',
             targetTab: 'inventory',
             itemId: item.id,
@@ -221,7 +235,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
           title: item.name,
           subtitle: tl.content,
           badge: '이력',
-          isUpcoming: false,
+          category: 'record',
           color: 'blue',
           targetTab: 'inventory',
           itemId: item.id,
@@ -229,7 +243,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
       }
     }
 
-    // 2. 차량 구입일 & 차계부 주유 기록
+    // 2. 차계부 기록 (차량 구입일 · 주유 · 정비 · 소모품 교체)
     if (data.car.purchaseDate) {
       events.push({
         id: 'car_purchase',
@@ -237,7 +251,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
         title: `${data.car.name} 구입(등록)`,
         subtitle: '차량 등록 기준일',
         badge: '차량 구입',
-        isUpcoming: false,
+        category: 'car',
         color: 'emerald',
         targetTab: 'car',
       });
@@ -249,15 +263,16 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
         id: `fuel_${f.id}`,
         date: f.date,
         title: `${f.stationName} 주유`,
-        subtitle: `${formatKRW(f.totalCost)} · ${f.liters.toFixed(1)}L (${formatNumber(f.odometer)}km)`,
+        subtitle: `${formatKRW(f.totalCost)}${
+          f.liters > 0 ? ` · ${f.liters.toFixed(1)}L` : ''
+        } (${formatNumber(f.odometer)}km)`,
         badge: '주유',
-        isUpcoming: false,
+        category: 'car',
         color: 'emerald',
         targetTab: 'car',
       });
     }
 
-    // 3. 차계부 정비 이력
     for (const m of data.maintenanceLogs) {
       if (!m.date) continue;
       events.push({
@@ -266,13 +281,12 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
         title: `${m.shopName} · ${m.items.join(', ')}`,
         subtitle: `${formatKRW(m.totalCost)} (${formatNumber(m.odometer)}km)`,
         badge: '정비',
-        isUpcoming: false,
+        category: 'car',
         color: 'emerald',
         targetTab: 'car',
       });
     }
 
-    // 4. 차계부 소모품 최근 교체일 & 향후 교체 예정일
     for (const c of data.consumables) {
       if (c.lastReplacedDate) {
         events.push({
@@ -281,7 +295,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
           title: `${c.name} 교체`,
           subtitle: `${data.car.name} · ${formatNumber(c.lastReplacedOdometer)}km`,
           badge: '소모품 교체',
-          isUpcoming: false,
+          category: 'car',
           color: 'emerald',
           targetTab: 'car',
         });
@@ -296,7 +310,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
               c.intervalKm ? ` / ${formatNumber(c.intervalKm)}km` : ''
             }`,
             badge: '교체 예정',
-            isUpcoming: true,
+            category: 'upcoming',
             color: 'amber',
             targetTab: 'car',
           });
@@ -305,9 +319,8 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
     }
 
     return events.filter((ev) => {
-      if (filterMode === 'record') return !ev.isUpcoming;
-      if (filterMode === 'upcoming') return ev.isUpcoming;
-      return true;
+      if (filterMode === 'all') return true;
+      return ev.category === filterMode;
     });
   }, [data, filterMode, today]);
 
@@ -332,27 +345,30 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
   );
 
   const monthPrefix = `${viewYear}-${String(viewMonth).padStart(2, '0')}`;
-  const selectedDayEvents = eventsByDate.get(selectedDate) || [];
 
-  const monthEventCount = useMemo(() => {
-    return allEvents.filter((e) => e.date.startsWith(monthPrefix)).length;
-  }, [allEvents, monthPrefix]);
+  const monthEvents = useMemo(() => {
+    const list = allEvents.filter((e) => e.date.startsWith(monthPrefix));
+    return [...list].sort((a, b) =>
+      filterMode === 'upcoming'
+        ? a.date.localeCompare(b.date)
+        : b.date.localeCompare(a.date)
+    );
+  }, [allEvents, monthPrefix, filterMode]);
+
+  const selectedDayEvents = eventsByDate.get(selectedDate) || [];
+  const displayedEvents = viewScope === 'month' ? monthEvents : selectedDayEvents;
 
   const moveMonth = (delta: number) => {
     const next = shiftYearMonth(viewYear, viewMonth, delta);
     setViewYear(next.year);
     setViewMonth(next.month);
+    setViewScope('month');
 
     const nextPrefix = `${next.year}-${String(next.month).padStart(2, '0')}`;
     if (today.startsWith(nextPrefix)) {
       setSelectedDate(today);
     } else {
-      const datesInNextMonth: string[] = [];
-      eventsByDate.forEach((_, d) => {
-        if (d.startsWith(nextPrefix)) datesInNextMonth.push(d);
-      });
-      datesInNextMonth.sort();
-      setSelectedDate(datesInNextMonth[0] || `${nextPrefix}-01`);
+      setSelectedDate(`${nextPrefix}-01`);
     }
   };
 
@@ -434,6 +450,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
     setViewYear(Number(today.slice(0, 4)));
     setViewMonth(Number(today.slice(5, 7)));
     setSelectedDate(today);
+    setViewScope('month');
   };
 
   return (
@@ -450,32 +467,31 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
         </div>
       </div>
 
-      {/* Filter Row */}
+      {/* Filter Row: 전체 / 기록 / 차계부 / 향후 */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex gap-1.5">
-          {(
-            [
-              { id: 'all', label: '전체' },
-              { id: 'record', label: '기록' },
-              { id: 'upcoming', label: '향후 예정' },
-            ] as const
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilterMode(f.id)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
-                filterMode === f.id
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                  : 'bg-white dark:bg-card-dark text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+          {(['all', 'record', 'car', 'upcoming'] as CalendarFilterMode[]).map(
+            (id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setFilterMode(id);
+                  setViewScope('month');
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition whitespace-nowrap ${
+                  filterMode === id
+                    ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                    : 'bg-white dark:bg-card-dark text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800'
+                }`}
+              >
+                {FILTER_LABELS[id]}
+              </button>
+            )
+          )}
         </div>
-        <span className="text-[11px] text-slate-400 tabular-nums">
-          이번 달 {monthEventCount}건
+        <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
+          이번 달 {monthEvents.length}건
         </span>
       </div>
 
@@ -573,7 +589,8 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                         }
                         const dayEvents = eventsByDate.get(cell.dateISO) || [];
                         const isToday = cell.dateISO === today;
-                        const isSelected = cell.dateISO === selectedDate;
+                        const isSelected =
+                          viewScope === 'day' && cell.dateISO === selectedDate;
                         const dow = idx % 7;
 
                         const uniqueColors = Array.from(
@@ -584,7 +601,10 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                           <button
                             key={cell.dateISO}
                             type="button"
-                            onClick={() => setSelectedDate(cell.dateISO!)}
+                            onClick={() => {
+                              setSelectedDate(cell.dateISO!);
+                              setViewScope('day');
+                            }}
                             className={`h-12 rounded-xl flex flex-col items-center justify-start pt-1.5 transition relative ${
                               isSelected
                                 ? 'bg-blue-600 text-white shadow-sm'
@@ -637,7 +657,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              주유·정비·교체
+              차계부
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-rose-500" />
@@ -650,25 +670,42 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
           </div>
         </section>
 
-        {/* Selected Date Events */}
+        {/* Bottom Panel: 해당 월 목록 현황 또는 선택한 날짜 이력 */}
         <section className="lg:col-span-5 bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white tabular-nums">
-              <CalendarIcon className="w-4 h-4 text-blue-500" />
-              {formatDate(selectedDate)}
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white tabular-nums min-w-0 truncate">
+              <CalendarIcon className="w-4 h-4 text-blue-500 shrink-0" />
+              <span className="truncate">
+                {viewScope === 'month'
+                  ? `${viewYear}.${String(viewMonth).padStart(2, '0')} ${FILTER_LABELS[filterMode]} 현황`
+                  : formatDate(selectedDate)}
+              </span>
             </h3>
-            <span className="text-xs text-slate-400 tabular-nums">
-              {selectedDayEvents.length}건
-            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {viewScope === 'day' && (
+                <button
+                  type="button"
+                  onClick={() => setViewScope('month')}
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                >
+                  월 전체 보기
+                </button>
+              )}
+              <span className="text-xs text-slate-400 tabular-nums">
+                {displayedEvents.length}건
+              </span>
+            </div>
           </div>
 
-          {selectedDayEvents.length === 0 ? (
+          {displayedEvents.length === 0 ? (
             <p className="text-xs text-slate-400 text-center py-6">
-              선택한 날짜에 등록된 일정이나 기록이 없습니다.
+              {viewScope === 'month'
+                ? '이 달에 해당하는 일정이나 기록이 없습니다.'
+                : '선택한 날짜에 등록된 일정이나 기록이 없습니다.'}
             </p>
           ) : (
             <div className="space-y-2">
-              {selectedDayEvents.map((ev) => (
+              {displayedEvents.map((ev) => (
                 <button
                   key={ev.id}
                   type="button"
@@ -681,15 +718,22 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                   }}
                   className="w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 transition space-y-1"
                 >
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${BADGE_STYLE[ev.color]}`}
-                    >
-                      {ev.badge}
-                    </span>
-                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                      {ev.title}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${BADGE_STYLE[ev.color]}`}
+                      >
+                        {ev.badge}
+                      </span>
+                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {ev.title}
+                      </span>
+                    </div>
+                    {viewScope === 'month' && (
+                      <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
+                        {formatDate(ev.date).slice(5)}
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {ev.subtitle}
