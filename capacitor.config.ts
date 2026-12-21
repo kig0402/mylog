@@ -4,6 +4,11 @@ const config: CapacitorConfig = {
   appId: 'com.mylog.app',
   appName: '마이로그',
   webDir: 'dist',
+  server: {
+    url: 'https://kig0402.github.io/mylog/',
+    androidScheme: 'https',
+    cleartext: false,
+  },
   android: {
     allowMixedContent: true,
     backgroundColor: '#0B0D11',
