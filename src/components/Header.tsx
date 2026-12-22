@@ -66,14 +66,21 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="md:hidden sticky top-0 z-30 safe-top bg-surface-light/85 dark:bg-surface-dark/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
-      <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-        <div className="flex items-baseline gap-2">
-          <span className="text-[19px] font-bold tracking-tight text-slate-900 dark:text-white">
-            마이로그
-          </span>
-          <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
-            {TAB_TITLES[activeTab]}
-          </span>
+      <div className="max-w-lg mx-auto px-4 h-[58px] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <img
+            src="./icon.svg"
+            alt="마이로그"
+            className="w-7 h-7 rounded-lg shadow-sm shadow-blue-600/15 shrink-0"
+          />
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="text-[22px] font-black tracking-tight text-slate-900 dark:text-white leading-none shrink-0">
+              마이로그
+            </span>
+            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 truncate">
+              {TAB_TITLES[activeTab]}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
