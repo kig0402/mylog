@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   BellRing,
   CheckCircle2,
+  ChevronDown,
   Droplets,
   Fuel,
   Gauge,
@@ -35,6 +36,9 @@ export const CareTab: React.FC = () => {
   } = useApp();
 
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
+  const [selectedYear, setSelectedYear] = useState<string>('all');
+  const [selectedMonth, setSelectedMonth] = useState<string>('all');
+  const [visibleCount, setVisibleCount] = useState<number>(10);
   const [pendingReplaceAlert, setPendingReplaceAlert] =
     useState<CareAlert | null>(null);
 
@@ -50,7 +54,7 @@ export const CareTab: React.FC = () => {
     }
   };
 
-  const unifiedFeed = useMemo<UnifiedFeedItem[]>(() => {
+  const allFeedItems = useMemo<UnifiedFeedItem[]>(() => {
     const list: UnifiedFeedItem[] = [];
 
     for (const item of data.items) {
@@ -93,13 +97,49 @@ export const CareTab: React.FC = () => {
       });
     }
 
-    return list
-      .filter((x) => feedFilter === 'all' || x.kind === feedFilter)
-      .sort((a, b) => {
-        if (a.date !== b.date) return b.date.localeCompare(a.date);
-        return b.timestamp - a.timestamp;
-      });
-  }, [data.items, data.fuelLogs, data.maintenanceLogs, feedFilter]);
+    return list.sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return b.timestamp - a.timestamp;
+    });
+  }, [data.items, data.fuelLogs, data.maintenanceLogs]);
+
+  const availableYears = useMemo(() => {
+    const set = new Set<string>();
+    for (const x of allFeedItems) {
+      if (x.date && x.date.length >= 4) set.add(x.date.slice(0, 4));
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [allFeedItems]);
+
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>();
+    for (const x of allFeedItems) {
+      if (!x.date || x.date.length < 7) continue;
+      if (selectedYear !== 'all' && x.date.slice(0, 4) !== selectedYear) {
+        continue;
+      }
+      set.add(x.date.slice(5, 7));
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [allFeedItems, selectedYear]);
+
+  const unifiedFeed = useMemo(() => {
+    return allFeedItems.filter((x) => {
+      if (feedFilter !== 'all' && x.kind !== feedFilter) return false;
+      if (selectedYear !== 'all' && x.date.slice(0, 4) !== selectedYear) {
+        return false;
+      }
+      if (selectedMonth !== 'all' && x.date.slice(5, 7) !== selectedMonth) {
+        return false;
+      }
+      return true;
+    });
+  }, [allFeedItems, feedFilter, selectedYear, selectedMonth]);
+
+  const visibleFeed = useMemo(
+    () => unifiedFeed.slice(0, visibleCount),
+    [unifiedFeed, visibleCount]
+  );
 
   return (
     <div className="space-y-5">
@@ -203,11 +243,53 @@ export const CareTab: React.FC = () => {
 
       {/* 2. 하단 통합 활동 타임라인 */}
       <section className="space-y-3 lg:col-span-7">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <h2 className="text-sm font-bold flex items-center gap-1.5 text-slate-900 dark:text-white">
             <History className="w-4 h-4 text-slate-500" />
             통합 활동 타임라인
+            <span className="text-[11px] font-semibold text-slate-400 tabular-nums ml-0.5">
+              {unifiedFeed.length}건
+            </span>
           </h2>
+
+          {/* 연도 · 월 드롭다운 필터 */}
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="연도 필터"
+              value={selectedYear}
+              onChange={(e) => {
+                const nextYear = e.target.value;
+                setSelectedYear(nextYear);
+                setSelectedMonth('all');
+                setVisibleCount(10);
+              }}
+              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-card-dark border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            >
+              <option value="all">전체 연도</option>
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}년
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="월 필터"
+              value={selectedMonth}
+              onChange={(e) => {
+                setSelectedMonth(e.target.value);
+                setVisibleCount(10);
+              }}
+              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-card-dark border border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            >
+              <option value="all">전체 월</option>
+              {availableMonths.map((m) => (
+                <option key={m} value={m}>
+                  {Number(m)}월
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -222,7 +304,10 @@ export const CareTab: React.FC = () => {
             <button
               key={f.id}
               type="button"
-              onClick={() => setFeedFilter(f.id)}
+              onClick={() => {
+                setFeedFilter(f.id);
+                setVisibleCount(10);
+              }}
               className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${
                 feedFilter === f.id
                   ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
@@ -237,12 +322,13 @@ export const CareTab: React.FC = () => {
         {unifiedFeed.length === 0 ? (
           <div className="bg-white dark:bg-card-dark rounded-2xl p-6 text-center border border-slate-200/70 dark:border-slate-800">
             <p className="text-xs text-slate-400">
-              표시할 활동 기록이 아직 없습니다.
+              선택한 조건에 해당하는 활동 기록이 없습니다.
             </p>
           </div>
         ) : (
-          <div className="bg-white dark:bg-card-dark rounded-2xl border border-slate-200/70 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
-            {unifiedFeed.map((entry) => (
+          <>
+            <div className="bg-white dark:bg-card-dark rounded-2xl border border-slate-200/70 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
+              {visibleFeed.map((entry) => (
               <div key={entry.id} className="p-3.5 flex items-start gap-3">
                 <div
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
@@ -276,7 +362,19 @@ export const CareTab: React.FC = () => {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+
+            {unifiedFeed.length > visibleCount && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 10)}
+                className="w-full py-2.5 rounded-xl bg-white dark:bg-card-dark border border-slate-200/80 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70 active:scale-[0.99] transition flex items-center justify-center gap-1.5"
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+                더보기 (남은 {unifiedFeed.length - visibleCount}건)
+              </button>
+            )}
+          </>
         )}
       </section>
       </div>
