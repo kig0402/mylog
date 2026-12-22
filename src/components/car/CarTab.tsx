@@ -440,16 +440,22 @@ export const CarTab: React.FC = () => {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
-                  {group.logs.map((log) => (
-                    <button
-                      key={log.id}
-                      type="button"
-                      onClick={() => {
-                        setEditingFuel(log);
-                        setFuelModalOpen(true);
-                      }}
-                      className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition"
-                    >
+                  {group.logs.map((log, logIdx) => {
+                    const spanFullOnOddLast =
+                      group.logs.length % 2 === 1 &&
+                      logIdx === group.logs.length - 1;
+                    return (
+                      <button
+                        key={log.id}
+                        type="button"
+                        onClick={() => {
+                          setEditingFuel(log);
+                          setFuelModalOpen(true);
+                        }}
+                        className={`w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition ${
+                          spanFullOnOddLast ? 'md:col-span-2' : ''
+                        }`}
+                      >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-xs text-slate-400 tabular-nums">
@@ -477,8 +483,9 @@ export const CarTab: React.FC = () => {
                           )}
                         </div>
                       )}
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))
@@ -510,16 +517,22 @@ export const CarTab: React.FC = () => {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
-                  {group.logs.map((log) => (
-                    <button
-                      key={log.id}
-                      type="button"
-                      onClick={() => {
-                        setEditingMaint(log);
-                        setMaintModalOpen(true);
-                      }}
-                      className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition space-y-2"
-                    >
+                  {group.logs.map((log, logIdx) => {
+                    const spanFullOnOddLast =
+                      group.logs.length % 2 === 1 &&
+                      logIdx === group.logs.length - 1;
+                    return (
+                      <button
+                        key={log.id}
+                        type="button"
+                        onClick={() => {
+                          setEditingMaint(log);
+                          setMaintModalOpen(true);
+                        }}
+                        className={`w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition space-y-2 ${
+                          spanFullOnOddLast ? 'md:col-span-2' : ''
+                        }`}
+                      >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-xs text-slate-400 tabular-nums">
@@ -550,8 +563,9 @@ export const CarTab: React.FC = () => {
                           {log.memo}
                         </p>
                       )}
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))

@@ -579,7 +579,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                           return (
                             <div
                               key={`empty-${year}-${month}-${idx}`}
-                              className="min-h-[62px]"
+                              className="min-h-[62px] md:min-h-[72px]"
                             />
                           );
                         }
@@ -610,7 +610,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                               setSelectedDate(cell.dateISO!);
                               setViewScope('day');
                             }}
-                            className={`min-h-[62px] rounded-xl flex flex-col items-center justify-start pt-1.5 pb-1 transition relative ${
+                            className={`min-h-[62px] md:min-h-[72px] rounded-xl flex flex-col items-center justify-start pt-1.5 pb-1 transition relative ${
                               isSelected
                                 ? 'bg-blue-600 text-white shadow-sm'
                                 : isToday
