@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Car, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FuelLog, MaintenanceLog } from '../../types';
 import { formatKRW, formatNumber, todayISO } from '../../utils/format';
+import { AutoFitText } from '../AutoFitText';
 
 type CarPeriod = 'day' | 'month' | 'year';
 
@@ -403,25 +404,25 @@ export const CarStatsBlock: React.FC<CarStatsBlockProps> = ({
               <div key={`${carPeriod}-${panelIdx}-${panel.title}`} className={`${panelPosClass} space-y-3`}>
                 {/* Summary Cards */}
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-                    <p className="text-[10px] text-slate-400">주유비</p>
-                    <p className="text-sm font-extrabold tabular-nums mt-0.5">
+                  <div className="min-w-0 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                    <p className="text-[10px] text-slate-400 truncate">주유비</p>
+                    <AutoFitText className="text-sm font-extrabold tabular-nums mt-0.5">
                       {formatKRW(panel.fuelCost)}
-                    </p>
+                    </AutoFitText>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-                    <p className="text-[10px] text-slate-400">정비비</p>
-                    <p className="text-sm font-extrabold tabular-nums mt-0.5">
+                  <div className="min-w-0 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                    <p className="text-[10px] text-slate-400 truncate">정비비</p>
+                    <AutoFitText className="text-sm font-extrabold tabular-nums mt-0.5">
                       {formatKRW(panel.maintCost)}
-                    </p>
+                    </AutoFitText>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10">
-                    <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                  <div className="min-w-0 p-2 sm:p-2.5 rounded-xl bg-emerald-500/10">
+                    <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold truncate">
                       총 합계
                     </p>
-                    <p className="text-sm font-extrabold tabular-nums mt-0.5 text-emerald-700 dark:text-emerald-400">
+                    <AutoFitText className="text-sm font-extrabold tabular-nums mt-0.5 text-emerald-700 dark:text-emerald-400">
                       {formatKRW(panel.totalCarCost)}
-                    </p>
+                    </AutoFitText>
                   </div>
                 </div>
 

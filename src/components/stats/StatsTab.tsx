@@ -8,6 +8,7 @@ import {
   getSubscriptionAnnualCost,
   getSubscriptionMonthlyCost,
 } from '../../utils/format';
+import { AutoFitText } from '../AutoFitText';
 import { CarStatsBlock } from './CarStatsBlock';
 
 export const StatsTab: React.FC = () => {
@@ -127,17 +128,23 @@ export const StatsTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+          <div className="min-w-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
             <p className="text-[11px] text-slate-400">총 누적 구매액</p>
-            <p className="text-base font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white">
+            <AutoFitText
+              align="left"
+              className="text-base font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white"
+            >
               {formatKRW(assetStats.totalPurchase)}
-            </p>
+            </AutoFitText>
           </div>
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+          <div className="min-w-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
             <p className="text-[11px] text-slate-400">평균 사용 일수</p>
-            <p className="text-base font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white">
+            <AutoFitText
+              align="left"
+              className="text-base font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white"
+            >
               {assetStats.avgDays.toLocaleString('ko-KR')}일
-            </p>
+            </AutoFitText>
           </div>
         </div>
 
@@ -237,25 +244,25 @@ export const StatsTab: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-            <p className="text-[10px] text-slate-400">이번 달 예상</p>
-            <p className="text-sm font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white">
+          <div className="min-w-0 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <p className="text-[10px] text-slate-400 truncate">이번 달 예상</p>
+            <AutoFitText className="text-sm font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white">
               {formatKRW(subStats.monthlyExpected)}
-            </p>
+            </AutoFitText>
           </div>
-          <div className="p-2.5 rounded-xl bg-rose-500/10">
-            <p className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">
+          <div className="min-w-0 p-2 sm:p-2.5 rounded-xl bg-rose-500/10">
+            <p className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold truncate">
               연간 총 지출
             </p>
-            <p className="text-sm font-extrabold tabular-nums mt-0.5 text-rose-600 dark:text-rose-400">
+            <AutoFitText className="text-sm font-extrabold tabular-nums mt-0.5 text-rose-600 dark:text-rose-400">
               {formatKRW(subStats.annualTotal)}
-            </p>
+            </AutoFitText>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-            <p className="text-[10px] text-slate-400">하루 평균</p>
-            <p className="text-sm font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white">
+          <div className="min-w-0 p-2 sm:p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+            <p className="text-[10px] text-slate-400 truncate">하루 평균</p>
+            <AutoFitText className="text-sm font-extrabold tabular-nums mt-0.5 text-slate-900 dark:text-white">
               {formatKRW(subStats.dailyAvg)}
-            </p>
+            </AutoFitText>
           </div>
         </div>
 
