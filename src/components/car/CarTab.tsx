@@ -418,7 +418,7 @@ export const CarTab: React.FC = () => {
 
       {/* 2. 주유 기록 (월별 구분) */}
       {subTab === 'fuel' && (
-        <div className="space-y-4 pb-20 md:pb-4">
+        <div className="pb-20 md:pb-4">
           {fuelByMonth.length === 0 ? (
             <div className="bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
@@ -429,22 +429,19 @@ export const CarTab: React.FC = () => {
               </p>
             </div>
           ) : (
-            fuelByMonth.map((group) => (
-              <div key={group.ym} className="space-y-2">
-                <div className="flex items-baseline justify-between px-1">
-                  <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
-                    {group.label}
-                  </h3>
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                    월 합계 {formatKRW(group.total)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
-                  {group.logs.map((log, logIdx) => {
-                    const spanFullOnOddLast =
-                      group.logs.length % 2 === 1 &&
-                      logIdx === group.logs.length - 1;
-                    return (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {fuelByMonth.map((group) => (
+                <div key={group.ym} className="space-y-2">
+                  <div className="flex items-baseline justify-between px-1">
+                    <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                      {group.label}
+                    </h3>
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                      월 합계 {formatKRW(group.total)}
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {group.logs.map((log) => (
                       <button
                         key={log.id}
                         type="button"
@@ -452,50 +449,48 @@ export const CarTab: React.FC = () => {
                           setEditingFuel(log);
                           setFuelModalOpen(true);
                         }}
-                        className={`w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition ${
-                          spanFullOnOddLast ? 'md:col-span-2' : ''
-                        }`}
+                        className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition"
                       >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-xs text-slate-400 tabular-nums">
-                            {formatDate(log.date)} · {log.stationName}
-                          </p>
-                          <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
-                            {formatKRW(log.totalCost)}
-                          </p>
-                        </div>
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                          {formatNumber(log.odometer)} km
-                        </span>
-                      </div>
-                      {(log.pricePerLiter > 0 || log.memo) && (
-                        <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums gap-2">
-                          <span>
-                            {log.pricePerLiter > 0 && log.liters > 0
-                              ? `${log.liters.toFixed(2)}L (${formatKRW(log.pricePerLiter)}/L)`
-                              : ''}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-xs text-slate-400 tabular-nums">
+                              {formatDate(log.date)} · {log.stationName}
+                            </p>
+                            <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                              {formatKRW(log.totalCost)}
+                            </p>
+                          </div>
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                            {formatNumber(log.odometer)} km
                           </span>
-                          {log.memo && (
-                            <span className="truncate text-[11px]">
-                              {log.memo}
-                            </span>
-                          )}
                         </div>
-                      )}
+                        {(log.pricePerLiter > 0 || log.memo) && (
+                          <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums gap-2">
+                            <span>
+                              {log.pricePerLiter > 0 && log.liters > 0
+                                ? `${log.liters.toFixed(2)}L (${formatKRW(log.pricePerLiter)}/L)`
+                                : ''}
+                            </span>
+                            {log.memo && (
+                              <span className="truncate text-[11px]">
+                                {log.memo}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {/* 3. 정비소 방문 이력 (월별 구분) */}
       {subTab === 'maintenance' && (
-        <div className="space-y-4 pb-20 md:pb-4">
+        <div className="pb-20 md:pb-4">
           {maintByMonth.length === 0 ? (
             <div className="bg-white dark:bg-card-dark rounded-2xl p-8 text-center border border-slate-200/70 dark:border-slate-800">
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
@@ -506,22 +501,19 @@ export const CarTab: React.FC = () => {
               </p>
             </div>
           ) : (
-            maintByMonth.map((group) => (
-              <div key={group.ym} className="space-y-2">
-                <div className="flex items-baseline justify-between px-1">
-                  <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
-                    {group.label}
-                  </h3>
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                    월 합계 {formatKRW(group.total)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
-                  {group.logs.map((log, logIdx) => {
-                    const spanFullOnOddLast =
-                      group.logs.length % 2 === 1 &&
-                      logIdx === group.logs.length - 1;
-                    return (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {maintByMonth.map((group) => (
+                <div key={group.ym} className="space-y-2">
+                  <div className="flex items-baseline justify-between px-1">
+                    <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                      {group.label}
+                    </h3>
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                      월 합계 {formatKRW(group.total)}
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {group.logs.map((log) => (
                       <button
                         key={log.id}
                         type="button"
@@ -529,46 +521,44 @@ export const CarTab: React.FC = () => {
                           setEditingMaint(log);
                           setMaintModalOpen(true);
                         }}
-                        className={`w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition space-y-2 ${
-                          spanFullOnOddLast ? 'md:col-span-2' : ''
-                        }`}
+                        className="w-full text-left bg-white dark:bg-card-dark rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800 active:scale-[0.99] transition space-y-2"
                       >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-xs text-slate-400 tabular-nums">
-                            {formatDate(log.date)} · {log.shopName}
-                          </p>
-                          <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
-                            {formatKRW(log.totalCost)}
-                          </p>
-                        </div>
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                          {formatNumber(log.odometer)} km
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1">
-                        {log.items.map((it, idx) => (
-                          <span
-                            key={`${it}-${idx}`}
-                            className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[11px] font-semibold"
-                          >
-                            {it}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-xs text-slate-400 tabular-nums">
+                              {formatDate(log.date)} · {log.shopName}
+                            </p>
+                            <p className="text-base font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+                              {formatKRW(log.totalCost)}
+                            </p>
+                          </div>
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                            {formatNumber(log.odometer)} km
                           </span>
-                        ))}
-                      </div>
+                        </div>
 
-                      {log.memo && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                          {log.memo}
-                        </p>
-                      )}
+                        <div className="flex flex-wrap gap-1">
+                          {log.items.map((it, idx) => (
+                            <span
+                              key={`${it}-${idx}`}
+                              className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[11px] font-semibold"
+                            >
+                              {it}
+                            </span>
+                          ))}
+                        </div>
+
+                        {log.memo && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            {log.memo}
+                          </p>
+                        )}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+            </div>
           )}
         </div>
       )}
