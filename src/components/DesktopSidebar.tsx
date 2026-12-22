@@ -3,7 +3,6 @@ import {
   Archive,
   Bell,
   Calendar,
-  Car,
   Cloud,
   CloudOff,
   HardDrive,
@@ -29,10 +28,9 @@ const NAV_ITEMS: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   { id: 'inventory', label: '보관함', desc: '애장품 · 구독 · 디지털', icon: Archive },
-  { id: 'car', label: '차계부', desc: '소모품 · 주유 · 정비', icon: Car },
-  { id: 'calendar', label: '캘린더', desc: '월간 기록 · 교체 예정일', icon: Calendar },
+  { id: 'calendar', label: '캘린더', desc: '월간 기록 · 예정일', icon: Calendar },
   { id: 'care', label: '케어 · 알림', desc: '도래 항목 · 통합 타임라인', icon: Bell },
-  { id: 'stats', label: '통계', desc: '자산 · 구독 · 차량 리포트', icon: PieChart },
+  { id: 'stats', label: '통계', desc: '자산 · 구독 리포트', icon: PieChart },
 ];
 
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({

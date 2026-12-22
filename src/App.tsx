@@ -8,7 +8,6 @@ import { DesktopSidebar } from './components/DesktopSidebar';
 import { SettingsModal } from './components/SettingsModal';
 import { SearchModal } from './components/SearchModal';
 import { InventoryTab } from './components/inventory/InventoryTab';
-import { CarTab } from './components/car/CarTab';
 import { CalendarTab } from './components/calendar/CalendarTab';
 import { CareTab } from './components/care/CareTab';
 import { StatsTab } from './components/stats/StatsTab';
@@ -81,11 +80,9 @@ const AppShell: React.FC = () => {
               onClearExternalItem={handleClearPendingItem}
             />
           )}
-          {activeTab === 'car' && <CarTab />}
           {activeTab === 'calendar' && (
             <CalendarTab
               onOpenItem={handleOpenItem}
-              onGoCar={() => setActiveTab('car')}
               todaySignal={calendarTodaySignal}
             />
           )}
@@ -110,7 +107,6 @@ const AppShell: React.FC = () => {
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectInventoryItem={handleOpenItem}
-        onSelectCar={() => setActiveTab('car')}
       />
 
       {/* Toast Notification */}

@@ -1,15 +1,13 @@
 import { MyLogData } from '../types';
 import {
   formatKRW,
-  formatNumber,
-  getConsumableStatus,
   getFountainPenCleaningStatus,
   getSubscriptionDDay,
 } from './format';
 
 export interface CareAlert {
   id: string;
-  kind: 'pen' | 'subscription' | 'consumable';
+  kind: 'pen' | 'subscription';
   targetId: string;
   title: string;
   subtitle: string;
@@ -66,39 +64,6 @@ export function buildCareAlerts(data: MyLogData): CareAlert[] {
         severity: dDay <= 0 ? 'overdue' : 'soon',
         priority: dDay <= 0 ? 95 - dDay : 80 + (3 - dDay) * 4,
         actionLabel: '결제 확인',
-      });
-    }
-  }
-
-  // 3. 차량 소모품 85% 이상 임박 또는 초과
-  for (const c of data.consumables) {
-    const st = getConsumableStatus(c, data.car.odometer);
-    if (st.severity === 'overdue' || st.severity === 'soon') {
-      const detailParts: string[] = [];
-      if (st.remainingKm !== null) {
-        detailParts.push(
-          st.remainingKm >= 0
-            ? `잔여 ${formatNumber(st.remainingKm)}km`
-            : `${formatNumber(Math.abs(st.remainingKm))}km 초과`
-        );
-      }
-      if (st.remainingDays !== null) {
-        detailParts.push(
-          st.remainingDays >= 0
-            ? `잔여 ${st.remainingDays}일`
-            : `${Math.abs(st.remainingDays)}일 초과`
-        );
-      }
-      alerts.push({
-        id: `alert_cons_${c.id}`,
-        kind: 'consumable',
-        targetId: c.id,
-        title: `${c.name} (${data.car.name})`,
-        subtitle: detailParts.join(' · ') || '교체 시기가 도래했습니다.',
-        badgeText: `${st.percent}%`,
-        severity: st.severity,
-        priority: st.severity === 'overdue' ? 100 + Math.min(50, st.percent - 100) : 75 + (st.percent - 85),
-        actionLabel: '교체 완료',
       });
     }
   }

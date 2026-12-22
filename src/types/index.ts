@@ -8,7 +8,7 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type FontScale = 'sm' | 'md' | 'lg';
 
-export type MainTab = 'inventory' | 'car' | 'calendar' | 'care' | 'stats';
+export type MainTab = 'inventory' | 'calendar' | 'care' | 'stats';
 
 export interface BadgeConfig {
   emoji: string;

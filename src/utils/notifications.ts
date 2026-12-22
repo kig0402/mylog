@@ -3,7 +3,6 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { MyLogData } from '../types';
 import {
   formatKRW,
-  getConsumableStatus,
   getFountainPenCleaningStatus,
   getSubscriptionDDay,
 } from './format';
@@ -81,22 +80,6 @@ export async function syncLocalNotifications(data: MyLogData): Promise<void> {
           id: nextId++,
           title: `구독 결제 임박 (${dLabel}) · ${item.name}`,
           body: `${formatKRW(item.price)} 결제가 예정되어 있습니다.`,
-          schedule: { at: new Date(scheduleBase.getTime() + nextId * 1000) },
-        });
-      }
-    }
-
-    // 3. 차량 소모품 교체 임박/초과 알림
-    for (const c of data.consumables) {
-      const status = getConsumableStatus(c, data.car.odometer);
-      if (status.severity === 'soon' || status.severity === 'overdue') {
-        notifications.push({
-          id: nextId++,
-          title:
-            status.severity === 'overdue'
-              ? `차량 소모품 교체 초과 · ${c.name}`
-              : `차량 소모품 교체 임박 · ${c.name}`,
-          body: `현재 교체 주기 ${status.percent}% 도달 (${data.car.name})`,
           schedule: { at: new Date(scheduleBase.getTime() + nextId * 1000) },
         });
       }

@@ -10,11 +10,10 @@ import {
   addMonthsISO,
   formatDate,
   formatKRW,
-  formatNumber,
   todayISO,
 } from '../../utils/format';
 
-export type CalendarFilterMode = 'all' | 'record' | 'car' | 'upcoming';
+export type CalendarFilterMode = 'all' | 'record' | 'upcoming';
 
 export interface CalendarEvent {
   id: string;
@@ -22,15 +21,14 @@ export interface CalendarEvent {
   title: string;
   subtitle: string;
   badge: string;
-  category: 'record' | 'car' | 'upcoming';
+  category: 'record' | 'upcoming';
   color: 'blue' | 'rose' | 'emerald' | 'amber' | 'slate';
-  targetTab: 'inventory' | 'car';
+  targetTab: 'inventory';
   itemId?: string;
 }
 
 interface CalendarTabProps {
   onOpenItem: (itemId: string) => void;
-  onGoCar: () => void;
   todaySignal?: number;
 }
 
@@ -77,13 +75,11 @@ function buildCalendarCells(year: number, month: number) {
 const FILTER_LABELS: Record<CalendarFilterMode, string> = {
   all: '전체',
   record: '기록',
-  car: '차계부',
   upcoming: '향후',
 };
 
 export const CalendarTab: React.FC<CalendarTabProps> = ({
   onOpenItem,
-  onGoCar,
   todaySignal = 0,
 }) => {
   const { data } = useApp();
@@ -234,81 +230,6 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
           targetTab: 'inventory',
           itemId: item.id,
         });
-      }
-    }
-
-    // 2. 차계부 기록 (차량 구입일 · 주유 · 정비 · 소모품 교체)
-    if (data.car.purchaseDate) {
-      events.push({
-        id: 'car_purchase',
-        date: data.car.purchaseDate,
-        title: `${data.car.name} 구입(등록)`,
-        subtitle: '차량 등록 기준일',
-        badge: '차량 구입',
-        category: 'car',
-        color: 'emerald',
-        targetTab: 'car',
-      });
-    }
-
-    for (const f of data.fuelLogs) {
-      if (!f.date) continue;
-      events.push({
-        id: `fuel_${f.id}`,
-        date: f.date,
-        title: `${f.stationName} 주유`,
-        subtitle: `${formatKRW(f.totalCost)}${
-          f.liters > 0 ? ` · ${f.liters.toFixed(1)}L` : ''
-        } (${formatNumber(f.odometer)}km)`,
-        badge: '주유',
-        category: 'car',
-        color: 'emerald',
-        targetTab: 'car',
-      });
-    }
-
-    for (const m of data.maintenanceLogs) {
-      if (!m.date) continue;
-      events.push({
-        id: `maint_${m.id}`,
-        date: m.date,
-        title: `${m.shopName} · ${m.items.join(', ')}`,
-        subtitle: `${formatKRW(m.totalCost)} (${formatNumber(m.odometer)}km)`,
-        badge: '정비',
-        category: 'car',
-        color: 'emerald',
-        targetTab: 'car',
-      });
-    }
-
-    for (const c of data.consumables) {
-      if (c.lastReplacedDate) {
-        events.push({
-          id: `cons_last_${c.id}`,
-          date: c.lastReplacedDate,
-          title: `${c.name} 교체`,
-          subtitle: `${data.car.name} · ${formatNumber(c.lastReplacedOdometer)}km`,
-          badge: '소모품 교체',
-          category: 'car',
-          color: 'emerald',
-          targetTab: 'car',
-        });
-
-        if (c.intervalMonths && c.intervalMonths > 0) {
-          const nextDate = addMonthsISO(c.lastReplacedDate, c.intervalMonths);
-          events.push({
-            id: `cons_next_${c.id}`,
-            date: nextDate,
-            title: `${c.name} 교체 예정`,
-            subtitle: `${data.car.name} · 주기 ${c.intervalMonths}개월${
-              c.intervalKm ? ` / ${formatNumber(c.intervalKm)}km` : ''
-            }`,
-            badge: '교체 예정',
-            category: 'upcoming',
-            color: 'amber',
-            targetTab: 'car',
-          });
-        }
       }
     }
 
@@ -463,10 +384,10 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
         </div>
       </div>
 
-      {/* Filter Row: 전체 / 기록 / 차계부 / 향후 */}
+      {/* Filter Row: 전체 / 기록 / 향후 */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex gap-1.5">
-          {(['all', 'record', 'car', 'upcoming'] as CalendarFilterMode[]).map(
+          {(['all', 'record', 'upcoming'] as CalendarFilterMode[]).map(
             (id) => (
               <button
                 key={id}
@@ -732,8 +653,6 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                   onClick={() => {
                     if (ev.targetTab === 'inventory' && ev.itemId) {
                       onOpenItem(ev.itemId);
-                    } else {
-                      onGoCar();
                     }
                   }}
                   className="w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 transition space-y-1"

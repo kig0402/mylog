@@ -9,7 +9,6 @@ import {
   getSubscriptionMonthlyCost,
 } from '../../utils/format';
 import { AutoFitText } from '../AutoFitText';
-import { CarStatsBlock } from './CarStatsBlock';
 
 export const StatsTab: React.FC = () => {
   const { data } = useApp();
@@ -299,12 +298,6 @@ export const StatsTab: React.FC = () => {
           </p>
         )}
       </section>
-
-      {/* BLOCK 3: 나의 차량 유지비 (일간 · 월간 · 연간 + 좌우 스와이프) */}
-      <CarStatsBlock
-        fuelLogs={data.fuelLogs}
-        maintenanceLogs={data.maintenanceLogs}
-      />
       </div>
     </div>
   );

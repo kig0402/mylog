@@ -4,22 +4,16 @@ import {
   CheckCircle2,
   ChevronDown,
   Droplets,
-  Fuel,
-  Gauge,
   History,
   Repeat,
-  Wrench,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { buildCareAlerts, CareAlert } from '../../utils/care';
-import { formatDate, formatKRW, formatNumber, todayISO } from '../../utils/format';
-import { ConfirmDialog } from '../ConfirmDialog';
-
-type FeedFilter = 'all' | 'inventory' | 'fuel' | 'maintenance';
+import { formatDate } from '../../utils/format';
 
 interface UnifiedFeedItem {
   id: string;
-  kind: 'inventory' | 'fuel' | 'maintenance';
+  kind: 'inventory';
   date: string;
   timestamp: number;
   title: string;
@@ -32,15 +26,11 @@ export const CareTab: React.FC = () => {
     data,
     markPenCleaned,
     confirmSubscriptionPayment,
-    replaceConsumableNow,
   } = useApp();
 
-  const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(10);
-  const [pendingReplaceAlert, setPendingReplaceAlert] =
-    useState<CareAlert | null>(null);
 
   const alerts = useMemo(() => buildCareAlerts(data), [data]);
 
@@ -49,8 +39,6 @@ export const CareTab: React.FC = () => {
       markPenCleaned(alert.targetId);
     } else if (alert.kind === 'subscription') {
       confirmSubscriptionPayment(alert.targetId);
-    } else if (alert.kind === 'consumable') {
-      setPendingReplaceAlert(alert);
     }
   };
 
@@ -71,37 +59,11 @@ export const CareTab: React.FC = () => {
       }
     }
 
-    for (const f of data.fuelLogs) {
-      list.push({
-        id: `fuel_${f.id}`,
-        kind: 'fuel',
-        date: f.date,
-        timestamp: f.createdAt,
-        title: `${f.stationName} 주유`,
-        detail: `${formatKRW(f.totalCost)} · ${f.liters.toFixed(1)}L (${formatNumber(f.odometer)}km)`,
-        tag: '주유',
-      });
-    }
-
-    for (const m of data.maintenanceLogs) {
-      list.push({
-        id: `maint_${m.id}`,
-        kind: 'maintenance',
-        date: m.date,
-        timestamp: m.createdAt,
-        title: `${m.shopName} · ${m.items.join(', ')}`,
-        detail: `${formatKRW(m.totalCost)} (${formatNumber(m.odometer)}km)${
-          m.memo ? ` — ${m.memo}` : ''
-        }`,
-        tag: '정비',
-      });
-    }
-
     return list.sort((a, b) => {
       if (a.date !== b.date) return b.date.localeCompare(a.date);
       return b.timestamp - a.timestamp;
     });
-  }, [data.items, data.fuelLogs, data.maintenanceLogs]);
+  }, [data.items]);
 
   const availableYears = useMemo(() => {
     const set = new Set<string>();
@@ -125,7 +87,6 @@ export const CareTab: React.FC = () => {
 
   const unifiedFeed = useMemo(() => {
     return allFeedItems.filter((x) => {
-      if (feedFilter !== 'all' && x.kind !== feedFilter) return false;
       if (selectedYear !== 'all' && x.date.slice(0, 4) !== selectedYear) {
         return false;
       }
@@ -134,7 +95,7 @@ export const CareTab: React.FC = () => {
       }
       return true;
     });
-  }, [allFeedItems, feedFilter, selectedYear, selectedMonth]);
+  }, [allFeedItems, selectedYear, selectedMonth]);
 
   const visibleFeed = useMemo(
     () => unifiedFeed.slice(0, visibleCount),
@@ -173,18 +134,13 @@ export const CareTab: React.FC = () => {
               모든 항목이 양호한 상태입니다
             </p>
             <p className="text-xs text-slate-400 mt-1">
-              만년필 세척, 구독 갱신 D-3, 차량 소모품 임박 시 여기에 자동으로 표시됩니다.
+              만년필 세척, 구독 갱신 D-3 도래 시 여기에 자동으로 표시됩니다.
             </p>
           </div>
         ) : (
           <div className="space-y-2">
             {alerts.map((alert) => {
-              const Icon =
-                alert.kind === 'pen'
-                  ? Droplets
-                  : alert.kind === 'subscription'
-                    ? Repeat
-                    : Gauge;
+              const Icon = alert.kind === 'pen' ? Droplets : Repeat;
               const isOverdue = alert.severity === 'overdue';
 
               return (
@@ -292,33 +248,6 @@ export const CareTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-          {(
-            [
-              { id: 'all', label: '전체' },
-              { id: 'inventory', label: '보관함' },
-              { id: 'fuel', label: '주유' },
-              { id: 'maintenance', label: '정비' },
-            ] as const
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => {
-                setFeedFilter(f.id);
-                setVisibleCount(10);
-              }}
-              className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition ${
-                feedFilter === f.id
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                  : 'bg-white dark:bg-card-dark text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
         {unifiedFeed.length === 0 ? (
           <div className="bg-white dark:bg-card-dark rounded-2xl p-6 text-center border border-slate-200/70 dark:border-slate-800">
             <p className="text-xs text-slate-400">
@@ -330,22 +259,8 @@ export const CareTab: React.FC = () => {
             <div className="bg-white dark:bg-card-dark rounded-2xl border border-slate-200/70 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
               {visibleFeed.map((entry) => (
               <div key={entry.id} className="p-3.5 flex items-start gap-3">
-                <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                    entry.kind === 'fuel'
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                      : entry.kind === 'maintenance'
-                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                        : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                  }`}
-                >
-                  {entry.kind === 'fuel' ? (
-                    <Fuel className="w-4 h-4" />
-                  ) : entry.kind === 'maintenance' ? (
-                    <Wrench className="w-4 h-4" />
-                  ) : (
-                    <History className="w-4 h-4" />
-                  )}
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  <History className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
@@ -378,20 +293,6 @@ export const CareTab: React.FC = () => {
         )}
       </section>
       </div>
-
-      <ConfirmDialog
-        open={pendingReplaceAlert !== null}
-        title="교체 등록하시겠습니까?"
-        message={`'${pendingReplaceAlert?.title ?? ''}'을(를) 오늘 날짜(${formatDate(todayISO())})와 현재 주행거리(${formatNumber(data.car.odometer)}km)로 교체 등록합니다.`}
-        confirmLabel="교체 등록"
-        onCancel={() => setPendingReplaceAlert(null)}
-        onConfirm={() => {
-          if (pendingReplaceAlert) {
-            replaceConsumableNow(pendingReplaceAlert.targetId);
-          }
-          setPendingReplaceAlert(null);
-        }}
-      />
     </div>
   );
 };

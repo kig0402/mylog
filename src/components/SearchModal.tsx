@@ -1,18 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Fuel, Gauge, Search, Wrench, X } from 'lucide-react';
+import { Archive, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { formatDate, formatKRW, formatNumber } from '../utils/format';
+import { formatDate, formatKRW } from '../utils/format';
 
 interface SearchModalProps {
   open: boolean;
   onClose: () => void;
   onSelectInventoryItem: (itemId: string) => void;
-  onSelectCar: () => void;
 }
 
 interface SearchHit {
   id: string;
-  group: 'inventory' | 'consumable' | 'fuel' | 'maintenance';
+  group: 'inventory';
   title: string;
   subtitle: string;
   meta: string;
@@ -23,7 +22,6 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   open,
   onClose,
   onSelectInventoryItem,
-  onSelectCar,
 }) => {
   const { data } = useApp();
   const [query, setQuery] = useState('');
@@ -80,64 +78,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       }
     }
 
-    // 2. 차계부 소모품
-    for (const c of data.consumables) {
-      const searchable = `${c.name} ${c.memo || ''} ${c.lastReplacedDate}`.toLowerCase();
-      if (searchable.includes(q)) {
-        hits.push({
-          id: `cons_${c.id}`,
-          group: 'consumable',
-          title: c.name,
-          subtitle: `${data.car.name} · 최근 ${formatDate(c.lastReplacedDate)}`,
-          meta: `${formatNumber(c.lastReplacedOdometer)}km`,
-        });
-      }
-    }
-
-    // 3. 주유 기록
-    for (const f of data.fuelLogs) {
-      const searchable = `${f.stationName} ${f.date} ${f.memo}`.toLowerCase();
-      if (searchable.includes(q)) {
-        hits.push({
-          id: `fuel_${f.id}`,
-          group: 'fuel',
-          title: `${f.stationName} 주유`,
-          subtitle: `${formatKRW(f.totalCost)} · ${f.liters.toFixed(1)}L`,
-          meta: formatDate(f.date),
-        });
-      }
-    }
-
-    // 4. 정비 이력
-    for (const m of data.maintenanceLogs) {
-      const searchable = `${m.shopName} ${m.items.join(' ')} ${m.date} ${m.memo}`.toLowerCase();
-      if (searchable.includes(q)) {
-        hits.push({
-          id: `maint_${m.id}`,
-          group: 'maintenance',
-          title: `${m.shopName} · ${m.items.join(', ')}`,
-          subtitle: `${formatKRW(m.totalCost)}${m.memo ? ` · ${m.memo}` : ''}`,
-          meta: formatDate(m.date),
-        });
-      }
-    }
-
     return hits;
   }, [data, query]);
 
   if (!open) return null;
 
-  const renderIcon = (group: SearchHit['group']) => {
-    switch (group) {
-      case 'inventory':
-        return <Archive className="w-4 h-4 text-blue-500" />;
-      case 'consumable':
-        return <Gauge className="w-4 h-4 text-amber-500" />;
-      case 'fuel':
-        return <Fuel className="w-4 h-4 text-emerald-500" />;
-      case 'maintenance':
-        return <Wrench className="w-4 h-4 text-indigo-500" />;
-    }
+  const renderIcon = (_group: SearchHit['group']) => {
+    return <Archive className="w-4 h-4 text-blue-500" />;
   };
 
   return (
@@ -157,7 +104,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="애장품, 잉크, 구독, 주유소, 정비 내역 통합 검색..."
+            placeholder="애장품, 잉크, 구독 통합 검색..."
             className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
           />
           {query && (
@@ -186,7 +133,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               <p className="font-semibold text-slate-500 dark:text-slate-300">
                 모든 데이터를 한 번에 검색하세요
               </p>
-              <p>예: 만년필, 츠키요, 유튜브, 엔진오일, 판교셀프</p>
+              <p>예: 만년필, 츠키요, 유튜브</p>
             </div>
           ) : results.length === 0 ? (
             <p className="py-8 text-center text-xs text-slate-400">
@@ -199,10 +146,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 type="button"
                 onClick={() => {
                   onClose();
-                  if (hit.group === 'inventory' && hit.itemId) {
+                  if (hit.itemId) {
                     onSelectInventoryItem(hit.itemId);
-                  } else {
-                    onSelectCar();
                   }
                 }}
                 className="w-full text-left flex items-center gap-3 p-3 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800/80 transition"
