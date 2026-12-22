@@ -18,7 +18,11 @@
   }
 
   body {
+    @apply font-sans;
     font-feature-settings: 'tnum' on, 'lnum' on;
+    letter-spacing: -0.012em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 

@@ -36,14 +36,6 @@ interface CalendarTabProps {
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
-const DOT_COLOR: Record<CalendarEvent['color'], string> = {
-  blue: 'bg-blue-500',
-  rose: 'bg-rose-500',
-  emerald: 'bg-emerald-500',
-  amber: 'bg-amber-500',
-  slate: 'bg-slate-400',
-};
-
 const BADGE_STYLE: Record<CalendarEvent['color'], string> = {
   blue: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   rose: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
@@ -587,7 +579,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                           return (
                             <div
                               key={`empty-${year}-${month}-${idx}`}
-                              className="h-12"
+                              className="min-h-[62px]"
                             />
                           );
                         }
@@ -597,9 +589,18 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                           viewScope === 'day' && cell.dateISO === selectedDate;
                         const dow = idx % 7;
 
-                        const uniqueColors = Array.from(
-                          new Set(dayEvents.map((e) => e.color))
-                        ).slice(0, 4);
+                        const uniqueBadges: {
+                          label: string;
+                          color: CalendarEvent['color'];
+                        }[] = [];
+                        const seenBadges = new Set<string>();
+                        for (const ev of dayEvents) {
+                          const label = ev.badge.replace(/\s+/g, '');
+                          if (!seenBadges.has(label)) {
+                            seenBadges.add(label);
+                            uniqueBadges.push({ label, color: ev.color });
+                          }
+                        }
 
                         return (
                           <button
@@ -609,7 +610,7 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                               setSelectedDate(cell.dateISO!);
                               setViewScope('day');
                             }}
-                            className={`h-12 rounded-xl flex flex-col items-center justify-start pt-1.5 transition relative ${
+                            className={`min-h-[62px] rounded-xl flex flex-col items-center justify-start pt-1.5 pb-1 transition relative ${
                               isSelected
                                 ? 'bg-blue-600 text-white shadow-sm'
                                 : isToday
@@ -631,16 +632,31 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                               {cell.dayNum}
                             </span>
 
-                            {uniqueColors.length > 0 && (
-                              <div className="flex items-center gap-0.5 mt-1.5">
-                                {uniqueColors.map((col) => (
+                            {uniqueBadges.length > 0 && (
+                              <div className="w-full px-0.5 mt-1 flex flex-col items-center gap-0.5">
+                                {uniqueBadges.slice(0, 2).map((b) => (
                                   <span
-                                    key={col}
-                                    className={`w-1.5 h-1.5 rounded-full ${
-                                      isSelected ? 'bg-white/90' : DOT_COLOR[col]
+                                    key={b.label}
+                                    className={`max-w-full truncate px-1 py-[1px] rounded text-[9px] leading-tight font-semibold ${
+                                      isSelected
+                                        ? 'bg-white/20 text-white'
+                                        : BADGE_STYLE[b.color]
                                     }`}
-                                  />
+                                  >
+                                    {b.label}
+                                  </span>
                                 ))}
+                                {uniqueBadges.length > 2 && (
+                                  <span
+                                    className={`text-[8px] leading-none font-semibold ${
+                                      isSelected
+                                        ? 'text-white/80'
+                                        : 'text-slate-400'
+                                    }`}
+                                  >
+                                    +{uniqueBadges.length - 2}
+                                  </span>
+                                )}
                               </div>
                             )}
                           </button>
