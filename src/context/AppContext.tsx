@@ -216,10 +216,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       root.classList.toggle('dark', isDark);
 
       if (Capacitor.isNativePlatform()) {
+        void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+        void StatusBar.setBackgroundColor({
+          color: isDark ? '#0B0D11' : '#FFFFFF',
+        }).catch(() => {});
         void StatusBar.setStyle({
           style: isDark ? Style.Dark : Style.Light,
         }).catch(() => {});
       }
+
+      const themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+      themeMetas.forEach((meta) => {
+        meta.setAttribute('content', isDark ? '#0B0D11' : '#FFFFFF');
+      });
     };
 
     applyTheme();

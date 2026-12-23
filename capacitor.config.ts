@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: true,
-    backgroundColor: '#0B0D11',
+    backgroundColor: '#FFFFFF',
   },
   plugins: {
     LocalNotifications: {
@@ -19,7 +19,9 @@ const config: CapacitorConfig = {
       iconColor: '#3B82F6',
     },
     StatusBar: {
-      overlaysWebView: true,
+      overlaysWebView: false,
+      backgroundColor: '#FFFFFF',
+      style: 'LIGHT',
     },
   },
 };

@@ -71,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="md:hidden sticky top-0 z-30 safe-top bg-surface-light/85 dark:bg-surface-dark/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
+    <header className="md:hidden sticky top-0 z-30 safe-top bg-white/95 dark:bg-surface-dark/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
       <div className="max-w-lg mx-auto px-4 h-[58px] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
