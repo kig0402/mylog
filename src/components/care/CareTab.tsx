@@ -45,23 +45,64 @@ export const CareTab: React.FC = () => {
   const allFeedItems = useMemo<UnifiedFeedItem[]>(() => {
     const list: UnifiedFeedItem[] = [];
 
-    for (const item of data.items) {
-      for (const tl of item.timeline) {
+    for (const item of data.items ?? []) {
+      const timeline = Array.isArray(item.timeline) ? item.timeline : [];
+      const timelineDates = new Set<string>();
+
+      for (const tl of timeline) {
+        const safeDate = typeof tl.date === 'string' ? tl.date : '';
+        if (safeDate) timelineDates.add(safeDate.slice(0, 10));
         list.push({
           id: `inv_${item.id}_${tl.id}`,
           kind: 'inventory',
-          date: tl.date,
-          timestamp: tl.createdAt,
+          date: safeDate,
+          timestamp: Number(tl.createdAt) || 0,
           title: item.name,
-          detail: tl.content,
+          detail: tl.content || '',
+          tag: item.category,
+        });
+      }
+
+      if (item.startDate && !timelineDates.has(item.startDate.slice(0, 10))) {
+        list.push({
+          id: `start_${item.id}`,
+          kind: 'inventory',
+          date: item.startDate,
+          timestamp: Number(item.createdAt) || 0,
+          title: item.name,
+          detail:
+            item.ownershipType === 'subscription'
+              ? '구독 시작'
+              : '구입 · 등록',
+          tag: item.category,
+        });
+      }
+
+      if (
+        item.status === 'archived' &&
+        item.archivedDate &&
+        !timelineDates.has(item.archivedDate.slice(0, 10))
+      ) {
+        list.push({
+          id: `arch_${item.id}`,
+          kind: 'inventory',
+          date: item.archivedDate,
+          timestamp: Number(item.updatedAt || item.createdAt) || 0,
+          title: item.name,
+          detail:
+            item.ownershipType === 'subscription'
+              ? '구독 해지 완료'
+              : '졸업 · 폐기 처리',
           tag: item.category,
         });
       }
     }
 
     return list.sort((a, b) => {
-      if (a.date !== b.date) return b.date.localeCompare(a.date);
-      return b.timestamp - a.timestamp;
+      const dateA = a.date || '';
+      const dateB = b.date || '';
+      if (dateA !== dateB) return dateB.localeCompare(dateA);
+      return (b.timestamp || 0) - (a.timestamp || 0);
     });
   }, [data.items]);
 
@@ -87,10 +128,11 @@ export const CareTab: React.FC = () => {
 
   const unifiedFeed = useMemo(() => {
     return allFeedItems.filter((x) => {
-      if (selectedYear !== 'all' && x.date.slice(0, 4) !== selectedYear) {
+      const d = x.date || '';
+      if (selectedYear !== 'all' && d.slice(0, 4) !== selectedYear) {
         return false;
       }
-      if (selectedMonth !== 'all' && x.date.slice(5, 7) !== selectedMonth) {
+      if (selectedMonth !== 'all' && d.slice(5, 7) !== selectedMonth) {
         return false;
       }
       return true;
