@@ -13,6 +13,7 @@ import { ItemFormModal } from './ItemFormModal';
 
 type SortOption =
   | 'oldest'
+  | 'purchased_desc'
   | 'newest'
   | 'price_desc'
   | 'daily_asc'
@@ -66,6 +67,10 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
       switch (sortBy) {
         case 'oldest':
           return getItemUsageDays(b) - getItemUsageDays(a);
+        case 'purchased_desc': {
+          const cmp = (b.startDate || '').localeCompare(a.startDate || '');
+          return cmp !== 0 ? cmp : b.createdAt - a.createdAt;
+        }
         case 'newest':
           return b.createdAt - a.createdAt;
         case 'price_desc':
@@ -195,6 +200,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
             className="pl-7 pr-2.5 py-1.5 rounded-xl bg-white dark:bg-card-dark border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none"
           >
             <option value="oldest">오래 쓴 순</option>
+            <option value="purchased_desc">최근 구입일 순</option>
             <option value="newest">최근 등록순</option>
             <option value="price_desc">가격 높은 순</option>
             <option value="daily_asc">1일 비용 낮은 순</option>
