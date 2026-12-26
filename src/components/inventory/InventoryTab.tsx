@@ -33,7 +33,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | OwnershipType>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('전체');
   const [showArchived, setShowArchived] = useState(false);
-  const [sortBy, setSortBy] = useState<SortOption>('oldest');
+  const [sortBy, setSortBy] = useState<SortOption>('purchased_desc');
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
