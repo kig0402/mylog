@@ -3,6 +3,7 @@ import {
   Archive,
   BookOpen,
   CheckCircle2,
+  Clapperboard,
   Droplets,
   Edit3,
   ExternalLink,
@@ -28,6 +29,7 @@ import {
 } from '../../utils/format';
 import {
   BOOK_CATEGORY,
+  getWatchaPediaUrl,
   INK_COLOR_PRESETS,
   READING_LOG_URL,
 } from '../../utils/sampleData';
@@ -284,29 +286,44 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             )}
           </div>
 
-          {/* 도서: 독서로그 앱 연결 */}
+          {/* 도서: 독서로그 · 왓챠피디아 앱 연결 */}
           {isBook && (
-            <a
-              href={READING_LOG_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between gap-3 min-h-[52px] px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm active:scale-[0.99] transition"
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                  <BookOpen className="w-5 h-5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold leading-tight">
-                    독서로그 앱 열기
+            <div className="grid grid-cols-2 gap-2.5">
+              <a
+                href={READING_LOG_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="독서로그 앱 열기"
+                className="flex items-center justify-between gap-1.5 min-h-[52px] px-2.5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm active:scale-[0.99] transition"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4" />
                   </span>
-                  <span className="block text-[11px] text-indigo-100 leading-snug mt-0.5">
-                    이 책의 독서 기록을 독서로그에서 확인하세요
+                  <span className="text-sm font-bold leading-tight whitespace-nowrap">
+                    독서로그
                   </span>
                 </span>
-              </span>
-              <ExternalLink className="w-4 h-4 shrink-0 opacity-90" />
-            </a>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" />
+              </a>
+              <a
+                href={getWatchaPediaUrl(item.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="왓챠피디아에서 이 책 검색"
+                className="flex items-center justify-between gap-1.5 min-h-[52px] px-2.5 py-2 rounded-2xl bg-[#FF0558] hover:bg-[#e0044e] text-white shadow-sm active:scale-[0.99] transition"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                    <Clapperboard className="w-4 h-4" />
+                  </span>
+                  <span className="text-sm font-bold leading-tight whitespace-nowrap">
+                    왓챠피디아
+                  </span>
+                </span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" />
+              </a>
+            </div>
           )}
 
           {/* Fountain Pen Details + Quick Actions */}
