@@ -7,6 +7,7 @@ import {
   Droplets,
   Edit3,
   ExternalLink,
+  Pencil,
   PenTool,
   Plus,
   RotateCcw,
@@ -51,6 +52,15 @@ const TL_LABELS: Record<TimelineEntry['type'], string> = {
   note: '메모',
 };
 
+const TL_TYPES: TimelineEntry['type'][] = [
+  'note',
+  'cleaning',
+  'ink',
+  'check',
+  'price',
+  'archive',
+];
+
 export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   item,
   onClose,
@@ -58,6 +68,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 }) => {
   const {
     addTimelineEntry,
+    updateTimelineEntry,
     deleteTimelineEntry,
     markPenCleaned,
     changePenInk,
@@ -70,6 +81,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const [newLogText, setNewLogText] = useState('');
   const [newLogDate, setNewLogDate] = useState(todayISO());
   const [newLogType, setNewLogType] = useState<TimelineEntry['type']>('note');
+
+  // 타임라인 이력 인라인 편집
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState('');
+  const [editType, setEditType] = useState<TimelineEntry['type']>('note');
+  const [editContent, setEditContent] = useState('');
 
   const [showInkEditor, setShowInkEditor] = useState(false);
   const [inkName, setInkName] = useState(item?.fountainPen?.currentInkName ?? '');
@@ -87,6 +104,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
   const handleCloseWithAutoSave = () => {
     if (item) {
+      if (editingEntryId && editDate && editContent.trim()) {
+        updateTimelineEntry(item.id, editingEntryId, {
+          date: editDate,
+          type: editType,
+          content: editContent.trim(),
+        });
+      }
+      setEditingEntryId(null);
       if (newLogText.trim()) {
         addTimelineEntry(item.id, {
           date: newLogDate,
@@ -112,6 +137,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  // 다른 항목을 열면 진행 중이던 편집 상태 초기화
+  const itemId = item?.id ?? null;
+  useEffect(() => {
+    setEditingEntryId(null);
+  }, [itemId]);
+
   if (!item) return null;
 
   const isSub = item.ownershipType === 'subscription';
@@ -131,6 +162,33 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       content: newLogText.trim(),
     });
     setNewLogText('');
+  };
+
+  const startEditTimeline = (tl: TimelineEntry) => {
+    setEditingEntryId(tl.id);
+    setEditDate(tl.date);
+    setEditType(tl.type);
+    setEditContent(tl.content);
+  };
+
+  const cancelEditTimeline = () => {
+    setEditingEntryId(null);
+    setEditDate('');
+    setEditType('note');
+    setEditContent('');
+  };
+
+  const canSaveEdit = editContent.trim().length > 0 && editDate.length > 0;
+
+  const handleEditSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!editingEntryId || !canSaveEdit) return;
+    updateTimelineEntry(item.id, editingEntryId, {
+      date: editDate,
+      type: editType,
+      content: editContent.trim(),
+    });
+    cancelEditTimeline();
   };
 
   const handleInkSave = (e: React.FormEvent) => {
@@ -645,35 +703,114 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 {item.timeline.map((tl) => (
                   <li
                     key={tl.id}
-                    className="flex items-start justify-between gap-2 text-xs py-2 border-t border-slate-100 dark:border-slate-800/80"
+                    className="text-xs py-2 border-t border-slate-100 dark:border-slate-800/80"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                          {formatDate(tl.date)}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                          {TL_LABELS[tl.type] || '메모'}
-                        </span>
+                    {editingEntryId === tl.id ? (
+                      <form
+                        onSubmit={handleEditSubmit}
+                        className="space-y-2"
+                      >
+                        <div className="flex gap-2">
+                          <input
+                            type="date"
+                            value={editDate}
+                            onChange={(e) => setEditDate(e.target.value)}
+                            aria-label="이력 날짜"
+                            className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 tabular-nums"
+                          />
+                          <select
+                            value={editType}
+                            onChange={(e) =>
+                              setEditType(
+                                e.target.value as TimelineEntry['type']
+                              )
+                            }
+                            aria-label="이력 유형"
+                            className="shrink-0 px-2.5 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
+                          >
+                            {TL_TYPES.map((t) => (
+                              <option key={t} value={t}>
+                                {TL_LABELS[t]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <textarea
+                          value={editContent}
+                          onChange={(e) => setEditContent(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (
+                              e.key === 'Enter' &&
+                              !e.shiftKey &&
+                              !e.nativeEvent.isComposing
+                            ) {
+                              e.preventDefault();
+                              handleEditSubmit();
+                            }
+                          }}
+                          rows={2}
+                          aria-label="이력 내용"
+                          placeholder="이력 내용"
+                          className="w-full min-w-0 px-3 py-2 text-xs leading-relaxed rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 resize-y"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={cancelEditTimeline}
+                            className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
+                          >
+                            취소
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={!canSaveEdit}
+                            className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            저장
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                              {formatDate(tl.date)}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                              {TL_LABELS[tl.type] || '메모'}
+                            </span>
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-200 mt-0.5 whitespace-pre-wrap break-words">
+                            {tl.content}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0 -mr-1 -mt-1">
+                          <button
+                            type="button"
+                            onClick={() => startEditTimeline(tl)}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            aria-label="이력 수정"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPendingDelete({
+                                kind: 'timeline',
+                                entryId: tl.id,
+                                content: tl.content,
+                              })
+                            }
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            aria-label="이력 삭제"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <p className="text-slate-700 dark:text-slate-200 mt-0.5">
-                        {tl.content}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPendingDelete({
-                          kind: 'timeline',
-                          entryId: tl.id,
-                          content: tl.content,
-                        })
-                      }
-                      className="text-slate-300 hover:text-rose-500 p-1 shrink-0"
-                      aria-label="이력 삭제"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                    )}
                   </li>
                 ))}
               </ul>

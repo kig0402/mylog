@@ -64,6 +64,11 @@ interface AppContextValue {
     itemId: string,
     entry: Omit<TimelineEntry, 'id' | 'createdAt'>
   ) => void;
+  updateTimelineEntry: (
+    itemId: string,
+    entryId: string,
+    updates: Partial<Pick<TimelineEntry, 'date' | 'type' | 'content'>>
+  ) => void;
   deleteTimelineEntry: (itemId: string, entryId: string) => void;
   markPenCleaned: (itemId: string) => void;
   changePenInk: (itemId: string, inkName: string, inkColorTag: string) => void;
@@ -361,6 +366,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             ? {
                 ...item,
                 timeline: [newEntry, ...item.timeline],
+                updatedAt: Date.now(),
+              }
+            : item
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const updateTimelineEntry = useCallback(
+    (
+      itemId: string,
+      entryId: string,
+      updates: Partial<Pick<TimelineEntry, 'date' | 'type' | 'content'>>
+    ) => {
+      const patch: Partial<Pick<TimelineEntry, 'date' | 'type' | 'content'>> = {};
+      if (updates.date !== undefined) patch.date = updates.date;
+      if (updates.type !== undefined) patch.type = updates.type;
+      if (updates.content !== undefined) patch.content = updates.content;
+      if (Object.keys(patch).length === 0) return;
+      commit((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === itemId
+            ? {
+                ...item,
+                timeline: item.timeline.map((t) =>
+                  t.id === entryId ? { ...t, ...patch } : t
+                ),
                 updatedAt: Date.now(),
               }
             : item
@@ -930,6 +964,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         upsertItem,
         deleteItem,
         addTimelineEntry,
+        updateTimelineEntry,
         deleteTimelineEntry,
         markPenCleaned,
         changePenInk,
