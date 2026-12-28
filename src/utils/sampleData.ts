@@ -1,15 +1,29 @@
 import { CarConsumable, MyLogData } from '../types';
 import { addDaysISO, addMonthsISO, todayISO } from './format';
 
+export const BOOK_CATEGORY = '도서';
+
+/** 독서로그 앱 (도서 카테고리 상세 화면 링크) */
+export const READING_LOG_URL = 'https://kig0402.github.io/readinglog/';
+
 export const DEFAULT_CATEGORIES = [
   '만년필',
   '시계',
   '전자기기',
   '음향·문구',
+  BOOK_CATEGORY,
   'OTT/콘텐츠',
   'AI/생산성',
   '기타',
 ];
+
+/** 카테고리를 새로 고를 때 자동으로 제안하는 기본 배지 (사용자가 직접 배지를 고르지 않았을 때만 적용) */
+export const CATEGORY_DEFAULT_BADGES: Record<
+  string,
+  { emoji: string; color: string }
+> = {
+  [BOOK_CATEGORY]: { emoji: '📚', color: 'indigo' },
+};
 
 export const BADGE_COLORS = [
   { key: 'slate', bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-700 dark:text-slate-200', hex: '#475569' },
@@ -134,6 +148,7 @@ export function createEmptyData(): MyLogData {
       fontScale: 'md',
       notificationsEnabled: true,
       categories: [...DEFAULT_CATEGORIES],
+      bookCategoryMigrated: true,
     },
     updatedAt: Date.now(),
   };
@@ -523,6 +538,7 @@ export function createSampleData(): MyLogData {
       fontScale: 'md',
       notificationsEnabled: true,
       categories: [...DEFAULT_CATEGORIES],
+      bookCategoryMigrated: true,
     },
     updatedAt: now,
   };
