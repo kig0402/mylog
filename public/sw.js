@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mylog-shell-v4';
+const CACHE_NAME = 'mylog-shell-v5';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
