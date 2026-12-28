@@ -6,6 +6,16 @@ export const BOOK_CATEGORY = '도서';
 /** 독서로그 앱 (도서 카테고리 상세 화면 링크) */
 export const READING_LOG_URL = 'https://kig0402.github.io/readinglog/';
 
+/** 왓챠피디아 (도서 카테고리 상세 화면 링크) */
+export const WATCHAPEDIA_URL = 'https://pedia.watcha.com/ko';
+
+/** 왓챠피디아 검색 링크 — 책 제목이 있으면 검색 결과로, 없으면 왓챠피디아 홈으로 연결 */
+export function getWatchaPediaUrl(name?: string | null): string {
+  const query = (name ?? '').trim();
+  if (!query) return WATCHAPEDIA_URL;
+  return `${WATCHAPEDIA_URL}/search?query=${encodeURIComponent(query)}`;
+}
+
 export const DEFAULT_CATEGORIES = [
   '만년필',
   '시계',
