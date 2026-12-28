@@ -16,6 +16,7 @@ import { compressImageToBase64 } from '../../utils/image';
 import {
   BADGE_COLORS,
   BADGE_EMOJIS,
+  CATEGORY_DEFAULT_BADGES,
   INK_COLOR_PRESETS,
 } from '../../utils/sampleData';
 import { BadgeDisplay, BadgeIconGlyph } from '../BadgeDisplay';
@@ -38,15 +39,25 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     initialItem?.ownershipType ?? 'physical'
   );
   const [name, setName] = useState(initialItem?.name ?? '');
-  const [category, setCategory] = useState(
-    initialItem?.category ?? data.settings.categories[0] ?? '기타'
-  );
+  const initialCategory =
+    initialItem?.category ?? data.settings.categories[0] ?? '기타';
+  const [category, setCategory] = useState(initialCategory);
   const [thumbnailBase64, setThumbnailBase64] = useState<string | undefined>(
     initialItem?.thumbnailBase64
   );
   const [imageSizeKB, setImageSizeKB] = useState<number | null>(null);
-  const [badgeEmoji, setBadgeEmoji] = useState(initialItem?.badge?.emoji ?? '✨');
-  const [badgeColor, setBadgeColor] = useState(initialItem?.badge?.color ?? 'blue');
+  // 사용자가 배지를 직접 고르기 전까지는 카테고리에 맞는 기본 배지를 자동 적용
+  const [badgeTouched, setBadgeTouched] = useState(Boolean(initialItem));
+  const [badgeEmoji, setBadgeEmoji] = useState(
+    initialItem?.badge?.emoji ??
+      CATEGORY_DEFAULT_BADGES[initialCategory]?.emoji ??
+      '✨'
+  );
+  const [badgeColor, setBadgeColor] = useState(
+    initialItem?.badge?.color ??
+      CATEGORY_DEFAULT_BADGES[initialCategory]?.color ??
+      'blue'
+  );
   const [startDate, setStartDate] = useState(initialItem?.startDate ?? todayISO());
   const [price, setPrice] = useState(initialItem ? String(initialItem.price) : '');
   const [status, setStatus] = useState<ItemStatus>(initialItem?.status ?? 'active');
@@ -147,6 +158,25 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     setNextBillingDate(
       computeNextBillingDate(startDate, nextCycle, Number(customCycleDays) || 30)
     );
+  };
+
+  const handleCategoryChange = (nextCategory: string) => {
+    setCategory(nextCategory);
+    if (badgeTouched) return;
+    const preset = CATEGORY_DEFAULT_BADGES[nextCategory];
+    if (preset) {
+      setBadgeEmoji(preset.emoji);
+      setBadgeColor(preset.color);
+      return;
+    }
+    // 도서처럼 기본 배지가 있는 카테고리에서 빠져나오면 원래 기본값으로 되돌림
+    const wasAutoPreset = Object.values(CATEGORY_DEFAULT_BADGES).some(
+      (b) => b.emoji === badgeEmoji && b.color === badgeColor
+    );
+    if (wasAutoPreset) {
+      setBadgeEmoji('✨');
+      setBadgeColor('blue');
+    }
   };
 
   const buildAndSaveItem = (toastMsg: string) => {
@@ -284,7 +314,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   onClick={() => {
                     setOwnershipType(t.id);
                     if (t.id === 'subscription' && !initialItem) {
-                      setCategory(
+                      handleCategoryChange(
                         data.settings.categories.includes('OTT/콘텐츠')
                           ? 'OTT/콘텐츠'
                           : data.settings.categories[0] || '기타'
@@ -362,7 +392,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     <button
                       key={c.key}
                       type="button"
-                      onClick={() => setBadgeColor(c.key)}
+                      onClick={() => {
+                        setBadgeColor(c.key);
+                        setBadgeTouched(true);
+                      }}
                       className={`w-7 h-7 rounded-full shrink-0 border-2 transition ${
                         badgeColor === c.key
                           ? 'border-slate-900 dark:border-white scale-110'
@@ -387,7 +420,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       <button
                         key={em}
                         type="button"
-                        onClick={() => setBadgeEmoji(em)}
+                        onClick={() => {
+                          setBadgeEmoji(em);
+                          setBadgeTouched(true);
+                        }}
                         title={label}
                         aria-label={label}
                         className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-base transition ${
@@ -428,7 +464,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 </label>
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
                   className="w-full px-3 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none"
                 >
                   {data.settings.categories.map((cat) => (

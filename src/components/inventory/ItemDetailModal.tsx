@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Archive,
+  BookOpen,
   CheckCircle2,
   Droplets,
   Edit3,
@@ -25,7 +26,11 @@ import {
   getSubscriptionTotalSpend,
   todayISO,
 } from '../../utils/format';
-import { INK_COLOR_PRESETS } from '../../utils/sampleData';
+import {
+  BOOK_CATEGORY,
+  INK_COLOR_PRESETS,
+  READING_LOG_URL,
+} from '../../utils/sampleData';
 import { BadgeDisplay } from '../BadgeDisplay';
 import { ConfirmDialog } from '../ConfirmDialog';
 
@@ -109,6 +114,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
   const isSub = item.ownershipType === 'subscription';
   const isArchived = item.status === 'archived';
+  const isBook = (item.category || '').trim() === BOOK_CATEGORY;
   const days = getItemUsageDays(item);
   const dailyCost = getItemDailyCost(item);
   const dDay = getSubscriptionDDay(item);
@@ -277,6 +283,31 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               </p>
             )}
           </div>
+
+          {/* 도서: 독서로그 앱 연결 */}
+          {isBook && (
+            <a
+              href={READING_LOG_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 min-h-[52px] px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm active:scale-[0.99] transition"
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold leading-tight">
+                    독서로그 앱 열기
+                  </span>
+                  <span className="block text-[11px] text-indigo-100 leading-snug mt-0.5">
+                    이 책의 독서 기록을 독서로그에서 확인하세요
+                  </span>
+                </span>
+              </span>
+              <ExternalLink className="w-4 h-4 shrink-0 opacity-90" />
+            </a>
+          )}
 
           {/* Fountain Pen Details + Quick Actions */}
           {penStatus.isPen && item.fountainPen && (

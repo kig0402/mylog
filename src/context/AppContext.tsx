@@ -31,7 +31,11 @@ import {
   saveData,
   subscribeRemoteData,
 } from '../services/storage';
-import { createEmptyData, createSampleData } from '../utils/sampleData';
+import {
+  BOOK_CATEGORY,
+  createEmptyData,
+  createSampleData,
+} from '../utils/sampleData';
 import {
   advanceBillingDate,
   todayISO,
@@ -281,6 +285,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       localStorage.setItem(MIGRATION_KEY, '1');
     }
   }, [data.settings.categories, commit]);
+
+  // '도서' 카테고리 1회성 마이그레이션 (기존 저장 데이터에 없으면 '기타' 앞에 추가)
+  // 로그인 동기화가 끝난 뒤에 실행해, 최신 원격 데이터를 오래된 로컬 데이터로 덮어쓰지 않게 한다.
+  // 완료 플래그를 settings에 남겨 두어, 사용자가 나중에 '도서'를 직접 삭제해도 다시 생기지 않는다.
+  useEffect(() => {
+    if (authLoading || syncStatus === 'connecting') return;
+    if (data.settings.bookCategoryMigrated) return;
+
+    commit((prev) => {
+      if (prev.settings.bookCategoryMigrated) return prev;
+      const cats = prev.settings.categories ?? [];
+      let nextCats = cats;
+      if (!cats.includes(BOOK_CATEGORY)) {
+        nextCats = [...cats];
+        const etcIdx = nextCats.indexOf('기타');
+        if (etcIdx >= 0) {
+          nextCats.splice(etcIdx, 0, BOOK_CATEGORY);
+        } else {
+          nextCats.push(BOOK_CATEGORY);
+        }
+      }
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          categories: nextCats,
+          bookCategoryMigrated: true,
+        },
+      };
+    });
+  }, [authLoading, syncStatus, data.settings.bookCategoryMigrated, commit]);
 
   // 로컬 알림 동기화
   useEffect(() => {
@@ -858,6 +893,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
               parsed.settings?.categories && parsed.settings.categories.length > 0
                 ? parsed.settings.categories
                 : base.settings.categories,
+            bookCategoryMigrated: parsed.settings?.bookCategoryMigrated === true,
           },
           items: parsed.items,
           consumables: Array.isArray(parsed.consumables)

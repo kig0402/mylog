@@ -39,6 +39,8 @@ export function loadLocalData(): MyLogData {
           parsed.settings?.categories && parsed.settings.categories.length > 0
             ? parsed.settings.categories
             : base.settings.categories,
+        // 기존 저장 데이터에는 이 플래그가 없으므로, 기본값(true)이 섞여 들어가지 않게 명시
+        bookCategoryMigrated: parsed.settings?.bookCategoryMigrated === true,
       },
       items: Array.isArray(parsed.items) ? parsed.items : [],
       consumables: Array.isArray(parsed.consumables)
