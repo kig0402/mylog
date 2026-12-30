@@ -1,7 +1,7 @@
 {
-  "name": "마이로그 (MyLog)",
-  "short_name": "마이로그",
-  "description": "개인 생활 자산·구독·차계부 통합 관리 앱",
+  "name": "아이템로그 (ItemLog)",
+  "short_name": "아이템로그",
+  "description": "개인 생활 자산·구독·디지털 통합 관리 앱",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -20,11 +20,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    },
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
     }
   ]
 }

@@ -900,7 +900,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `mylog-backup-${todayISO().replace(/-/g, '')}.json`;
+    a.download = `itemlog-backup-${todayISO().replace(/-/g, '')}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -913,7 +913,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         const parsed = JSON.parse(jsonText) as Partial<MyLogData>;
         if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) {
-          return { ok: false, error: '올바른 마이로그 백업 JSON 형식이 아닙니다.' };
+          return { ok: false, error: '올바른 아이템로그 백업 JSON 형식이 아닙니다.' };
         }
         const base = createEmptyData();
         const restored: MyLogData = {

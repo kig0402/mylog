@@ -80,16 +80,16 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       {/* Brand */}
       <div className="flex items-center gap-3.5 px-2 mb-6">
         <img
-          src="./icon.svg"
-          alt="마이로그"
+          src="./icon-192.png"
+          alt="아이템로그"
           className="w-11 h-11 rounded-2xl shadow-md shadow-blue-600/15 shrink-0"
         />
         <div className="min-w-0">
           <h1 className="text-[21px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-            마이로그
+            아이템로그
           </h1>
           <p className="text-xs font-medium text-slate-400 dark:text-slate-500 mt-0.5 tracking-tight truncate">
-            MyLog Personal Manager
+            ItemLog Personal Manager
           </p>
         </div>
       </div>

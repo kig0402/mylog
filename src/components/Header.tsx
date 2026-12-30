@@ -75,15 +75,15 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-lg mx-auto px-4 h-[58px] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src="./icon.svg"
-            alt="마이로그"
+            src="./icon-192.png"
+            alt="아이템로그"
             className="w-7 h-7 rounded-lg shadow-sm shadow-blue-600/15 shrink-0"
           />
           <span
             style={{ fontSize: 'clamp(19px, 5.2vw, 22px)' }}
             className="font-black tracking-tight text-slate-900 dark:text-white leading-none whitespace-nowrap"
           >
-            마이로그
+            아이템로그
           </span>
         </div>
 

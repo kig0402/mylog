@@ -452,7 +452,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
           </section>
 
           <p className="text-center text-[11px] text-slate-400 pb-2">
-            마이로그 (MyLog) v1.0 · 개인 생활 자산·구독·차계부 통합 관리
+            아이템로그 (ItemLog) v1.0 · 개인 생활 자산·구독·디지털 통합 관리
           </p>
         </div>
       </div>
