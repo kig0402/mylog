@@ -6,6 +6,7 @@ import {
   Cloud,
   Database,
   Download,
+  HardDriveDownload,
   LogIn,
   LogOut,
   Moon,
@@ -20,6 +21,12 @@ import {
 import { FontScale, ThemeMode } from '../types';
 import { useApp } from '../context/AppContext';
 import { getFirebaseProjectId } from '../services/firebase';
+import {
+  BACKUP_FILENAME,
+  BACKUP_PATH,
+  formatSeoulStamp,
+  hasNativeBackupBridge,
+} from '../services/backup';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface SettingsModalProps {
@@ -41,6 +48,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
     deleteCategory,
     exportBackupJson,
     importBackupJson,
+    lastAutoBackup,
+    runManualBackup,
     showToast,
   } = useApp();
 
@@ -385,6 +394,75 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                 추가
               </button>
             </form>
+          </section>
+
+          {/* 매월 1일 자동 백업 (Download/MyLog 덮어쓰기) */}
+          <section className="bg-white dark:bg-card-dark rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <HardDriveDownload className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">매월 1일 자동 백업</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed break-words">
+                    매달 처음 앱을 열 때 전체 데이터를{' '}
+                    <b className="break-all">{BACKUP_PATH}</b>에 항상 최신 1벌로 덮어쓰기 저장해요. 자산·구독·기록이 없으면 백업하지 않아요.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-label="매월 1일 자동 백업"
+                aria-checked={data.settings.monthlyAutoBackup !== false}
+                data-testid="monthly-backup-toggle"
+                onClick={() => {
+                  const next = data.settings.monthlyAutoBackup === false;
+                  updateSettings({ monthlyAutoBackup: next });
+                  showToast(
+                    next
+                      ? '매월 1일 자동 백업을 켰어요 · 이번 달 첫 실행 때 백업해요'
+                      : '매월 1일 자동 백업을 껐어요'
+                  );
+                }}
+                className={`relative w-12 h-7 rounded-full transition shrink-0 ${
+                  data.settings.monthlyAutoBackup !== false
+                    ? 'bg-blue-600'
+                    : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                    data.settings.monthlyAutoBackup !== false ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+            <button
+              type="button"
+              data-testid="manual-backup-button"
+              onClick={() => void runManualBackup()}
+              className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold active:scale-95 transition"
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              지금 JSON 덮어쓰기 백업
+            </button>
+            <p
+              data-testid="last-auto-backup"
+              className="text-[11px] text-slate-500 dark:text-slate-400 break-words leading-relaxed"
+            >
+              최근 자동 백업:{' '}
+              {lastAutoBackup.at
+                ? `${formatSeoulStamp(lastAutoBackup.at)} · ${BACKUP_PATH}`
+                : `아직 없음 · ${BACKUP_PATH}`}
+            </p>
+            {!hasNativeBackupBridge() && (
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 leading-relaxed">
+                지금은 브라우저/구 APK예요 · 자동 덮어쓰기 백업은 Android 앱(APK)에서 동작하고,
+                위 버튼을 누르면 일반 파일 다운로드({BACKUP_FILENAME})로 저장돼요.
+              </p>
+            )}
           </section>
 
           {/* JSON 백업 및 복원 */}

@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { User } from 'firebase/auth';
 import {
@@ -45,6 +46,20 @@ import {
   requestNotificationPermission,
   syncLocalNotifications,
 } from '../utils/notifications';
+import {
+  AUTO_BACKUP_TOAST,
+  BACKUP_PATH,
+  BACKUP_FILENAME,
+  getLastAutoBackupAt,
+  getLastAutoBackupMonth,
+  hasBackupContent,
+  hasNativeBackupBridge,
+  isAutoBackupEnabled,
+  markAutoBackupDone,
+  seoulYearMonth,
+  triggerWebBackupDownload,
+  writeNativeBackup,
+} from '../services/backup';
 
 interface AppContextValue {
   data: MyLogData;
@@ -99,6 +114,10 @@ interface AppContextValue {
   resetAllData: () => void;
   exportBackupJson: () => void;
   importBackupJson: (jsonText: string) => { ok: boolean; error?: string };
+  /** 최근 자동 백업 기록 (localStorage, Asia/Seoul 월 기준) */
+  lastAutoBackup: { month: string; at: string };
+  /** [지금 JSON 덮어쓰기 백업] 수동 1탭 백업 — 브리지 없으면 일반 다운로드로 폴백 */
+  runManualBackup: () => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -115,6 +134,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const lastLocalWriteRef = useRef<number>(0);
   const userRef = useRef<User | null>(null);
   const dataRef = useRef<MyLogData>(data);
+  const autoBackupBusyRef = useRef(false);
+  const [lastAutoBackup, setLastAutoBackup] = useState<{ month: string; at: string }>(() => ({
+    month: getLastAutoBackupMonth(),
+    at: getLastAutoBackupAt(),
+  }));
 
   useEffect(() => {
     userRef.current = user;
@@ -190,6 +214,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       window.removeEventListener('offline', handleOffline);
     };
   }, [user?.uid]);
+
+  /* ---------- 매월 1일 자동 백업 (Download/MyLog/mylog-latest-backup.json 덮어쓰기) ----------
+     조건: 로그인/초기 데이터 로드 완료 + 실제 자산·구독·기록 1건 이상 + 자동 백업 스위치 ON +
+           Asia/Seoul 기준 이번 달(YYYY-MM) 아직 미실행 + Android 네이티브 브리지 연결.
+     성공했을 때만 lastAutoBackupMonth = YYYY-MM 을 저장해 같은 달 중복 실행을 막는다. */
+  const maybeRunAutoBackup = useCallback(async (): Promise<boolean> => {
+    if (authLoading || autoBackupBusyRef.current) return false;
+    // Firestore 구독이 연결 중이거나, 로그인 직후 원격 구독 상태가 붙기 전이면 데이터 로드 완료를 기다린다.
+    if (syncStatus === 'connecting') return false;
+    if (user && syncStatus === 'local') return false;
+    const d = dataRef.current;
+    if (!isAutoBackupEnabled(d)) return false;
+    if (!hasBackupContent(d)) return false; // 빈 데이터 덮어쓰기 방지
+    if (!hasNativeBackupBridge()) return false; // 웹 브라우저에서는 자동 백업 생략(수동 버튼만 폴백)
+    const ym = seoulYearMonth();
+    if (getLastAutoBackupMonth() === ym) return false; // 이번 달 이미 완료
+    autoBackupBusyRef.current = true;
+    try {
+      const ok = await writeNativeBackup(d);
+      if (!ok) return false;
+      const iso = new Date().toISOString();
+      markAutoBackupDone(ym, iso);
+      setLastAutoBackup({ month: ym, at: iso });
+      showToast(AUTO_BACKUP_TOAST);
+      return true;
+    } finally {
+      autoBackupBusyRef.current = false;
+    }
+  }, [authLoading, syncStatus, user, showToast]);
+
+  // 앱 실행 · 데이터 로드 완료 · 동기화 완료 시 자동 백업 확인
+  useEffect(() => {
+    void maybeRunAutoBackup();
+  }, [maybeRunAutoBackup, data]);
+
+  // 포그라운드 복귀(탭 활성화 · 앱 상태 활성) 시 자동 백업 확인
+  useEffect(() => {
+    const onForeground = () => {
+      if (document.visibilityState === 'visible') void maybeRunAutoBackup();
+    };
+    document.addEventListener('visibilitychange', onForeground);
+    window.addEventListener('focus', onForeground);
+    let appListener: { remove: () => void } | null = null;
+    let cancelled = false;
+    if (Capacitor.isNativePlatform()) {
+      void CapacitorApp.addListener('appStateChange', (state) => {
+        if (state.isActive) void maybeRunAutoBackup();
+      })
+        .then((handle) => {
+          if (cancelled) handle.remove();
+          else appListener = handle;
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onForeground);
+      window.removeEventListener('focus', onForeground);
+      if (appListener) {
+        try {
+          appListener.remove();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [maybeRunAutoBackup]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -908,6 +999,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     showToast('JSON 백업 파일을 내보냈습니다.');
   }, [data, showToast]);
 
+  /* [지금 JSON 덮어쓰기 백업] — 네이티브 브리지가 있으면 Download/MyLog/에 덮어쓰기,
+     없는 브라우저/구 APK에서는 일반 다운로드로 폴백한다. */
+  const runManualBackup = useCallback(async (): Promise<boolean> => {
+    const d = dataRef.current;
+    if (!hasBackupContent(d)) {
+      showToast('백업할 내용이 없어요 · 자산·구독·기록이 1건 이상 있어야 백업할 수 있어요');
+      return false;
+    }
+    if (hasNativeBackupBridge()) {
+      const ok = await writeNativeBackup(d);
+      showToast(
+        ok
+          ? `백업 완료 · ${BACKUP_PATH}`
+          : '백업 파일을 저장하지 못했어요 · 저장 공간을 확인해 주세요'
+      );
+      return ok;
+    }
+    try {
+      triggerWebBackupDownload(d);
+      showToast(`백업 파일 다운로드 완료 · ${BACKUP_FILENAME}`);
+      return true;
+    } catch {
+      showToast('백업 파일을 만들지 못했어요');
+      return false;
+    }
+  }, [showToast]);
+
   const importBackupJson = useCallback(
     (jsonText: string): { ok: boolean; error?: string } => {
       try {
@@ -988,6 +1106,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         resetAllData,
         exportBackupJson,
         importBackupJson,
+        lastAutoBackup,
+        runManualBackup,
       }}
     >
       {children}

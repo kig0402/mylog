@@ -1,0 +1,16 @@
+{
+  "name": "mylog-native-backup",
+  "version": "1.0.0",
+  "description": "ItemLog(아이템로그) Android native backup plugin — Download/MyLog/mylog-latest-backup.json 덮어쓰기",
+  "private": true,
+  "files": [
+    "android/src/main/",
+    "android/build.gradle",
+    "android/proguard-rules.pro"
+  ],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

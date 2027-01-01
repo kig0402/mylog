@@ -133,6 +133,8 @@ export interface AppSettings {
   categories: string[];
   /** '도서' 카테고리 1회성 자동 추가 마이그레이션 완료 여부 (이후 사용자가 삭제한 카테고리를 되살리지 않기 위함) */
   bookCategoryMigrated?: boolean;
+  /** 매월 1일 자동 백업(Download/MyLog 덮어쓰기) 스위치 — 값이 없으면 기본 ON */
+  monthlyAutoBackup?: boolean;
 }
 
 export interface MyLogData {
