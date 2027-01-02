@@ -90,15 +90,15 @@ jobs:
 
       - name: Prepare and verify APK signature
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk mylog-latest.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk itemlog-latest.apk
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-          "$APKSIGNER" verify --print-certs mylog-latest.apk
+          "$APKSIGNER" verify --print-certs itemlog-latest.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mylog-debug-apk
-          path: mylog-latest.apk
+          name: itemlog-debug-apk
+          path: itemlog-latest.apk
           retention-days: 14
 
       - name: Publish direct APK to GitHub Releases (latest)
@@ -108,6 +108,6 @@ jobs:
           name: 아이템로그 (ItemLog) 최신 APK
           body: |
             갤럭시 S25 / 안드로이드용 최신 아이템로그(ItemLog) APK입니다. (고정 서명키 · 덮어쓰기 업데이트 지원 · 신규 앱 아이콘)
-            아래 `mylog-latest.apk`를 누르면 압축 해제 없이 바로 설치·업데이트할 수 있습니다.
-          files: mylog-latest.apk
+            아래 `itemlog-latest.apk`를 누르면 압축 해제 없이 바로 설치·업데이트할 수 있습니다.
+          files: itemlog-latest.apk
           make_latest: true
