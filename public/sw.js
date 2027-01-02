@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mylog-shell-v6';
+const CACHE_NAME = 'itemlog-shell-v7';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
