@@ -4,7 +4,7 @@ import { addDaysISO, addMonthsISO, todayISO } from './format';
 export const BOOK_CATEGORY = '도서';
 
 /** 독서로그 앱 (도서 카테고리 상세 화면 링크) */
-export const READING_LOG_URL = 'https://kig0402.github.io/readinglog/';
+export const READING_LOG_URL = 'https://kig0402.github.io/medialog/';
 
 /** 왓챠피디아 (도서 카테고리 상세 화면 링크) */
 export const WATCHAPEDIA_URL = 'https://pedia.watcha.com/ko';
