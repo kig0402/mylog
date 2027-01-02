@@ -507,7 +507,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
             </h3>
             <div className="grid grid-cols-2 gap-2">
               <a
-                href="https://github.com/kig0402/mylog/releases/latest/download/mylog-latest.apk"
+                href="https://github.com/kig0402/itemlog/releases/latest/download/itemlog-latest.apk"
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-95 transition"
