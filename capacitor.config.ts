@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: '아이템로그',
   webDir: 'dist',
   server: {
-    url: 'https://kig0402.github.io/mylog/',
+    url: 'https://kig0402.github.io/itemlog/',
     androidScheme: 'https',
     cleartext: false,
   },
